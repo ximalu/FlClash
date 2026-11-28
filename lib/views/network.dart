@@ -860,10 +860,7 @@ String? _gapText(BuildContext context, int? gapMs) {
 /// 当前 App 版本（PackageInfo；初始化未完成时返回 null）。
 String? _appVersion() {
   try {
-    final info = globalState.packageInfo;
-    return info.buildNumber.isEmpty
-        ? info.version
-        : '${info.version}+${info.buildNumber}';
+    return globalState.packageInfo.fullVersion;
   } catch (_) {
     return null;
   }

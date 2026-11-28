@@ -136,7 +136,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
     final info = globalState.packageInfo;
     final buffer = StringBuffer()
       ..writeln('===== FlClashTier log export =====')
-      ..writeln('appVersion: ${info.version}+${info.buildNumber}')
+      ..writeln('appVersion: ${info.fullVersion}')
       ..writeln('packageName: ${info.packageName}')
       ..writeln('exportedAt: ${DateTime.now().showFull}')
       ..writeln('scope: $scopeName')
