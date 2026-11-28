@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.content.getSystemService
 import com.flclashtier.common.GlobalState
+import com.flclashtier.core.Core
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -160,6 +161,8 @@ internal class PhysicalNetworkTracker(context: Context) {
             GlobalState.log("[ZT-NET] physical network $previous -> ${describe()}")
             // Kotlin 日志不进导出日志，这里额外落一条 diag 快照（#15 观测缺口）。
             DiagApp.dump(appContext, "zt-net")
+            // T2 观测补丁：把选网结果推给 Go 侧（datapath / [ZT-SWITCH] 摘要要带 net=）。
+            pushNetState("detect", describe(), 0, true)
         }
     }
 
@@ -244,6 +247,9 @@ internal class PhysicalNetworkTracker(context: Context) {
         var error: String? = null
         for (attempt in 1..BIND_ATTEMPTS) {
             val network = best ?: return "no physical network"
+            // 每次尝试都重新描述：重试期间 NetworkCallback 可能已经把 best 换掉，
+            // 「绑到哪张网」必须以这一次 attempt 实际用的 network 为准（H1 的判据）。
+            val bound = describeNetwork(network)
             val descriptor = try {
                 ParcelFileDescriptor.adoptFd(fd)
             } catch (error: Exception) {
@@ -251,10 +257,14 @@ internal class PhysicalNetworkTracker(context: Context) {
             }
             error = try {
                 network.bindSocket(descriptor.fileDescriptor)
-                if (attempt > 1) {
-                    GlobalState.log("[ZT-SOCKET] bindSocket succeeded on attempt $attempt (net=${describe()})")
-                }
+                // T2 观测补丁：首绑成功也要打 net=。旧实现只在 attempt>1 时打，
+                // 而「首绑绑到了哪张网」正是 H1 要判的东西。
+                GlobalState.log(
+                    "[ZT-SOCKET] bind ok fd=$fd net=$bound attempt=$attempt bindFailures=$bindFailures",
+                )
                 lastBindError = null
+                DiagApp.dump(appContext, "zt-bind")
+                pushNetState("bind", bound, attempt, true)
                 return null
             } catch (error: Exception) {
                 "${error.javaClass.simpleName}: ${error.message}"
@@ -267,9 +277,29 @@ internal class PhysicalNetworkTracker(context: Context) {
         }
         bindFailures++
         lastBindError = error
+        pushNetState("bind", describe(), BIND_ATTEMPTS, false)
         // 关键诊断：绑不上时到底选中的是哪张网、失败原因是什么，必须进导出日志。
         DiagApp.dump(appContext, "zt-bind-fail")
         return error
+    }
+
+    /**
+     * 把观测状态推给 Go 侧（T2 观测补丁，2026-11-28；只喂日志，不参与任何判定）。
+     *
+     * 为什么必须走这条桥：`net=validated/losing` 与 `bindFailures` 只有这里知道
+     * （NetworkCapabilities 是 Android 侧的），而 datapath 摘要 / rebind 行 /
+     * `[ZT-SWITCH]` 场次摘要都在 Go 侧生成。Go 侧收到后只做「存起来拼进日志」
+     * （zerotier.NoteAppNetState）。
+     * 全程 runCatching：推送失败绝不打断绑定，core 未就绪时静默放弃。
+     */
+    private fun pushNetState(kind: String, net: String, attempt: Int, ok: Boolean) {
+        runCatching {
+            val err = lastBindError?.replace("\"", "'")?.let { "\"$it\"" } ?: "null"
+            val json = "{\"method\":\"ztNetState\",\"arguments\":{\"kind\":\"$kind\"," +
+                "\"net\":\"$net\",\"attempt\":$attempt,\"ok\":$ok," +
+                "\"bindFailures\":$bindFailures,\"lastErr\":$err}}"
+            Core.invokeMethod(json) {}
+        }
     }
 
     fun stop() {

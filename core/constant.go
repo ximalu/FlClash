@@ -116,6 +116,9 @@ const (
 	getZeroTierStatusMethod        CoreMethod = "getZeroTierStatus"
 	rebuildZeroTierSocketMethod    CoreMethod = "rebuildZeroTierSocket"
 	restartZeroTierNodeMethod      CoreMethod = "restartZeroTierNode"
+	// ztNetState：Kotlin（PhysicalNetworkTracker）把「选中哪张网 + 绑定结果」推给
+	// Go 侧，只用于日志（T2 观测补丁，2026-11-28）。不参与任何判定。
+	ztNetStateMethod CoreMethod = "ztNetState"
 )
 
 type CoreMethod string

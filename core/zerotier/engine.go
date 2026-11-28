@@ -838,6 +838,43 @@ func (e *Engine) logPeerPaths(stage string) {
 	Infof("[ZT-PEERS] %s (%d peers): %s", stage, len(snap.Peers), strings.Join(parts, " "))
 }
 
+// PeerRxDigest 给出一行「对端还在不在跟我们说话」的证据（T2 观测补丁，2026-11-28）。
+//
+// 为什么需要它：H2（CGNAT 映射已死，对端根本收不到我们的包）与 H3（两边都在等
+// 对方先发包）在手机侧看起来一样 —— 都是 dnat 冻结、wire rx 也归零。区别在于
+// **对端有没有在发**：LastReceiveAtMs 前进说明入向包还在进来（更像 H3：我们收到了
+// 却回不去 / 不去回），一直不前进说明连入向包都没有（更像 H2 的单向死亡）。
+// 这个信号现成（PeerSnapshot），不需要抓包，所以塞进 datapath 摘要和 soft reprobe
+// 行里，一场换网就能看方向。
+//
+// 只读：一次 C 侧快照，不触发任何探测、重试或路径变更。
+func (e *Engine) PeerRxDigest() string {
+	if e == nil {
+		return "unknown"
+	}
+	snap := e.PeerSnapshot()
+	if !snap.Known {
+		return "unknown"
+	}
+	now := time.Now().UnixMilli()
+	parts := make([]string, 0, len(snap.Peers))
+	for _, p := range snap.Peers {
+		if p.Role != "LEAF" {
+			continue
+		}
+		age := int64(-1)
+		if p.LastReceiveAtMs > 0 {
+			age = (now - p.LastReceiveAtMs) / 1000
+		}
+		parts = append(parts, fmt.Sprintf("%s(paths=%d,pref=%d,rx=%ds)",
+			p.Address, p.PathCount, p.PreferredPaths, age))
+	}
+	if len(parts) == 0 {
+		return "noleaf"
+	}
+	return strings.Join(parts, ",")
+}
+
 // Ready reports whether at least one usable ZT managed route exists.
 func (e *Engine) Ready() bool { return e.routes.Count() > 0 }
 
@@ -1551,8 +1588,14 @@ func (e *Engine) RebuildSocket(reason string) error {
 	// 端口限制型 NAT，换网后 2 s 那次 ECHO 丢在过渡网络上就再没有第二次机会，只能
 	// 等 243 s 过期（2026-11-26 实机 4m11s 正是这个）。改成「软探测爆发 → 硬 reset 兜底」。
 	e.logPeerPaths("before-reprobe")
+	// T2 观测补丁：rebind 行必须带「绑到哪张网」（H1 的判据）。
+	// net= 来自 Kotlin 侧推上来的 PhysicalNetworkTracker 状态（ztNetState），
+	// 时序上 protectAndBind 刚在这次 rebind 里跑过，所以这一行描述的就是本次绑定；
+	// 精确到每一次 attempt 的记录在 app-diag.log 的 zt-bind 条目里（Kotlin 同步写）。
+	NoteRebind(gen)
 	e.startPathRecovery(gen)
-	Infof("[ZT-SOCKET] rebind gen=%d addr=%s fd=%d reason=%q", gen, conn.LocalAddr().String(), fd, reason)
+	Infof("[ZT-SOCKET] rebind gen=%d addr=%s fd=%d reason=%q %s peerRx=%s",
+		gen, conn.LocalAddr().String(), fd, reason, AppNetLine(), e.PeerRxDigest())
 	e.DiagSnapshot("socket-rebind")
 	return nil
 }
@@ -1600,8 +1643,8 @@ func (e *Engine) startPathRecovery(gen uint64) {
 			}
 			probes := int(C.flclashtier_zt_reprobe_peer_paths(0))
 			e.pathReprobes.Add(1)
-			Infof("[ZT-PATH] soft reprobe %d/%d gen=%d probes=%d (endpoint memory kept)",
-				attempt, pathReprobeAttempts, gen, probes)
+			Infof("[ZT-PATH] soft reprobe %d/%d gen=%d probes=%d peerRx=%s (endpoint memory kept)",
+				attempt, pathReprobeAttempts, gen, probes, e.PeerRxDigest())
 			if attempt < pathReprobeAttempts {
 				time.Sleep(pathReprobeInterval)
 			}
