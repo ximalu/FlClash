@@ -46,10 +46,13 @@ internal object DiagApp {
     private var handler: Handler? = null
     private var tick: Runnable? = null
 
-    fun dump(context: Context, tag: String) {
+    fun dump(context: Context, tag: String) = dump(context, tag, null)
+
+    /** 带自定义字段的快照（如地址筛选的三个计数）；note 会作为 JSON 的 note 字段落盘。 */
+    fun dump(context: Context, tag: String, note: String?) {
         try {
             val app = context.applicationContext
-            val line = build(app, tag)
+            val line = build(app, tag, note)
             synchronized(lock) { append(app, line) }
         } catch (_: Throwable) {
             // 诊断不能影响主流程
@@ -97,7 +100,7 @@ internal object DiagApp {
         file.appendText(line + "\n")
     }
 
-    private fun build(app: Context, tag: String): String {
+    private fun build(app: Context, tag: String, note: String?): String {
         val cm = app.getSystemService<ConnectivityManager>()
         val pm = app.getSystemService<PowerManager>()
         val sb = StringBuilder(512)
@@ -125,16 +128,29 @@ internal object DiagApp {
             }
         } catch (_: Throwable) {
         }
-        sb.append("]}")
-        val json = sb.toString()
+        sb.append(']')
         val zt = try {
             ztStateProvider?.invoke()
         } catch (_: Throwable) {
             null
         }
-        if (zt == null) return json
-        // 在收尾的 '}' 前插入 zt 段
-        return json.dropLast(1) + ",\"zt\":" + zt + "}"
+        if (zt != null) sb.append(",\"zt\":").append(zt)
+        if (!note.isNullOrEmpty()) sb.append(",\"note\":\"").append(escapeJson(note)).append('"')
+        sb.append('}')
+        return sb.toString()
+    }
+
+    private fun escapeJson(s: String): String {
+        val out = StringBuilder(s.length + 16)
+        for (c in s) {
+            when (c) {
+                '\\' -> out.append("\\\\")
+                '"' -> out.append("\\\"")
+                '\n', '\r' -> out.append(' ')
+                else -> out.append(c)
+            }
+        }
+        return out.toString()
     }
 
     private fun describeNetwork(cm: ConnectivityManager?, network: Network?): String {

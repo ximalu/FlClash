@@ -60,7 +60,8 @@ int flclashtier_zt_reset_peer_path(uint64_t peer_id, int family);
 // 为什么要手动告诉：core 不会自己枚举 Android 的网卡地址，它靠对端 SelfAwareness
 // 报告反推我们的外部端点 —— 而反推要求**已经有包进出**。蜂窝网络有 IPv6 却从不走 v6，
 // 就是因为 core 不知道本机有这么个 v6 地址。family: 4 或 6；bytes 指向 4/16 字节。
-// 返回 0 = 成功，-1 = 没有 node。
+// 返回 0 = 新增成功；1 = 未加入（已存在，或 core 判为不可用于 path，如 fe80::/10），
+// -1 = 没有 node，-2 = family 非法，-3 = core 调用失败。
 int flclashtier_zt_add_local_interface_address(int family, const uint8_t* bytes);
 
 // 内核补丁能力水位：1 = 只有硬 reset，2 = +软探测，3 = +经 root 转发 HELLO。启动时打一行日志，

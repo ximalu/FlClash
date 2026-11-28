@@ -528,8 +528,14 @@ int flclashtier_zt_add_local_interface_address(int family, const uint8_t* bytes)
   } else {
     return -2;
   }
+  // ⚠️ 2026-11-28 修正（issue #38）：ZT_Node_addLocalInterfaceAddress 返回的是
+  // 「1 = 本次新加入 / 0 = 未加入（已存在，或被 core 判为不可用于 path）」的**普通 int**，
+  // 不是 ZT_ResultCode（ZT_RESULT_OK == 0）。原来的 `rc == ZT_RESULT_OK` 把语义弄反了：
+  // 真加进去返回 -3（Go 记成失败），重复/无效返回 0（Go 记成成功）。
   const int rc = ZT_Node_addLocalInterfaceAddress(s_node, &ss);
-  return (rc == ZT_RESULT_OK) ? 0 : -3;
+  if (rc == 1) return 0;  // 新增成功
+  if (rc == 0) return 1;  // 未加入：已存在或 core 拒绕
+  return -3;
 }
 
 // Bump when a new core patch becomes available (4 = reset + reprobe + relayed HELLO + per-peer reset).
