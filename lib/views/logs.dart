@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
@@ -100,21 +101,32 @@ class _LogsViewState extends ConsumerState<LogsView> {
     final filteredLogs = _currentLogs;
     final scopeName = _scope == _LogScope.zeroTier ? 'zeroTier' : 'other';
     final res = await globalState.safeRun<bool>(() async {
-      var logString = _buildExportHeader(filteredLogs, scopeName);
-      logString += await encodeLogsTask(filteredLogs);
+      // 0.9.37：先把 aux 文件读成结构化条目，文件头才能给出每个文件的
+      // bytes / first / last —— 「这份导出里每个来源到底覆盖到哪一刻」必须
+      // 一眼可见，否则切窗又得靠猜（四天历史混进一份导出就是这么发生的）。
       // 以下都是 <home>/logs/ 下的落盘文件：内存缓冲会滚动丢弃，这些文件保存
       // 更长的历史。**每个文件都连 .1 历史档一起导出** —— 只有当前文件时，
       // 滚动一次前半段就永久拿不到了（2026-11-27 实测：diag 段只覆盖 28–34 分钟）。
-      logString += await _readAuxLog('zt-events.log', 'ZT events log');
-      logString += await _readAuxLog('zt-events.log.1', 'ZT events log (prev)');
-      logString += await _readAuxLog('zt-datapath.log', 'ZT datapath log');
-      logString += await _readAuxLog('zt-datapath.log.1', 'ZT datapath log (prev)');
-      logString += await _readAuxLog('zt-diag.log', 'ZT diag snapshots');
-      logString += await _readAuxLog(
-        'zt-diag.log.1',
-        'ZT diag snapshots (prev)',
-      );
-      logString += await _readAuxLog('app-diag.log', 'App/network diag snapshots');
+      final auxLogs = <_AuxLog>[];
+      for (final entry in const [
+        ('zt-events.log', 'ZT events log'),
+        ('zt-events.log.1', 'ZT events log (prev)'),
+        ('zt-datapath.log', 'ZT datapath log'),
+        ('zt-datapath.log.1', 'ZT datapath log (prev)'),
+        ('zt-diag.log', 'ZT diag snapshots'),
+        ('zt-diag.log.1', 'ZT diag snapshots (prev)'),
+        ('app-diag.log', 'App/network diag snapshots'),
+      ]) {
+        final text = await _readAuxText(entry.$1);
+        if (text != null) {
+          auxLogs.add(_AuxLog(entry.$1, entry.$2, text));
+        }
+      }
+      var logString = _buildExportHeader(filteredLogs, scopeName, auxLogs);
+      logString += await encodeLogsTask(filteredLogs);
+      for (final aux in auxLogs) {
+        logString += '\n\n===== ${aux.title} =====\n${aux.text}';
+      }
       final tempFilePath = await appPath.tempFilePath;
       final file = File(tempFilePath);
       await file.safeWriteAsString(logString);
@@ -132,7 +144,11 @@ class _LogsViewState extends ConsumerState<LogsView> {
   /// 以前每份日志都要靠 patchLevel、某几条新增日志去反推「这是哪个版本」，
   /// 装错版本时会直接影响所有结论。这里把版本号、导出时间、页签、内存缓冲覆盖
   /// 范围写在最前面 —— 第一眼就知道「这份日志属于哪个 APK、哪一段、哪个来源」。
-  String _buildExportHeader(List<Log> logs, String scopeName) {
+  String _buildExportHeader(
+    List<Log> logs,
+    String scopeName,
+    List<_AuxLog> auxLogs,
+  ) {
     final info = globalState.packageInfo;
     final buffer = StringBuffer()
       ..writeln('===== FlClashTier log export =====')
@@ -149,20 +165,25 @@ class _LogsViewState extends ConsumerState<LogsView> {
         ..writeln('bufferFirst: ${logs.first.dateTime}')
         ..writeln('bufferLast: ${logs.last.dateTime}');
     }
+    // 每个 aux 文件一行：bytes / lines / first / last。文件不存在就不写行，
+    // 但体现在 auxCount 上 —— 「没有这个文件」与「文件是空的」不许混为一谈。
+    buffer.writeln('auxCount: ${auxLogs.length}');
+    for (final aux in auxLogs) {
+      buffer.writeln(aux.summaryLine());
+    }
     buffer.writeln('===== end of header =====');
     return buffer.toString();
   }
 
-  Future<String> _readAuxLog(String name, String title) async {
+  /// 读一个 aux 文件；不存在或读失败返回 null（与「存在但为空」区分）。
+  Future<String?> _readAuxText(String name) async {
     try {
       final home = await appPath.homeDirPath;
       final file = File('$home/logs/$name');
-      if (!await file.exists()) return '';
-      final text = await file.readAsString();
-      if (text.trim().isEmpty) return '';
-      return '\n\n===== $title =====\n$text';
+      if (!await file.exists()) return null;
+      return await file.readAsString();
     } catch (_) {
-      return '';
+      return null;
     }
   }
 
@@ -358,6 +379,46 @@ class _LogsViewState extends ConsumerState<LogsView> {
         ],
       ),
     );
+  }
+}
+
+/// 一个被导出的 aux 文件：名字、区块标题、正文，以及由正文扫描出的覆盖范围。
+/// 头部的 `bytes / lines / first / last` 全部来自这里，取不到就写 `-`，不编造。
+class _AuxLog {
+  _AuxLog(this.name, this.title, this.text);
+
+  final String name;
+  final String title;
+  final String text;
+
+  late final (String, String) _range = _scanRange();
+
+  String summaryLine() =>
+      'aux: $name bytes=${utf8.encode(text).length} '
+      'lines=${const LineSplitter().convert(text).length} '
+      'first=${_range.$1} last=${_range.$2}';
+
+  /// 首/末条时间戳：zt-events / datapath 行首是 `YYYY-MM-DD HH:MM:SSZ`，
+  /// app-diag 是 JSON 里的 `"t":"..."`。
+  (String, String) _scanRange() {
+    String? first;
+    String? last;
+    for (final line in const LineSplitter().convert(text)) {
+      final ts = _timestampOf(line);
+      if (ts == null) continue;
+      first ??= ts;
+      last = ts;
+    }
+    return (first ?? '-', last ?? '-');
+  }
+
+  String? _timestampOf(String line) {
+    final linePrefix = RegExp(
+      r'^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)',
+    ).firstMatch(line);
+    if (linePrefix != null) return linePrefix.group(1);
+    final jsonTs = RegExp(r'"t"\s*:\s*"([^"]+)"').firstMatch(line);
+    return jsonTs?.group(1);
   }
 }
 

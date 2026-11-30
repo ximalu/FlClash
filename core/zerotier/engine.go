@@ -412,6 +412,11 @@ func StartEngine(cfg Config, protect func(int) bool, homeDir string) (*Engine, e
 func (e *Engine) start(cfg Config, protect func(int) bool, homeDir string) error {
 	diagSetHome(homeDir)
 	ztEventSetHome(homeDir)
+	// 2026-11-30（0.9.37）：会话起点标记。导出日志里必须能一眼定位「本次运行
+	// 从哪一刻开始」，切窗不再靠猜零点（此前四天历史混在同一份导出里，`--since`
+	// 只能靠人肉对首场时间）。前缀 `[boot] session start` 逐字节冻结：0.9.38 只
+	// 允许在这之后追加静态字段，不许改前缀与字段顺序。
+	Infof("[boot] session start")
 	identityPath := filepath.Join(homeDir, IdentityFileName)
 	if homeDir != "" {
 		cpath := C.CString(identityPath)
@@ -592,6 +597,8 @@ func (e *Engine) Stop() {
 		// 关闭 VPN = 一次完整的运行周期结束，启动错误随之失效。
 		clearStartError()
 		Infof("[ZT] engine STOPPED")
+		// 0.9.37：会话终点标记，与 `[boot] session start` 成对（前缀同样冻结）。
+		Infof("[boot] session end")
 	}
 }
 

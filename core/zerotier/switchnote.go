@@ -28,9 +28,9 @@ import (
 
 const (
 	// switchWindow 换网观测窗口：窗口内 datapath 摘要按 1 s 采样（平时 10 s）。
-	// 120 s 覆盖实测最长病理段（443 s）的开头两分钟，也覆盖 ZT 自身 243 s
-	// 路径过期之前的关键段；之后的恢复继续由 10 s 摘要覆盖。
-	switchWindow = 120 * time.Second
+	// 300 s：刻意为跨过 ZT 自身 243 s（ZT_PEER_PATH_EXPIRATION）判决点，
+	// 让首次 DNAT 的观测不被判决前状态截断（旧值 120 s 覆盖不到判决点，见 2026-11-29 分析）。
+	switchWindow = 300 * time.Second
 	// switchActiveTTL 场次最长寿命：超过就丢弃，避免一个陈旧场次吃掉下一次换网。
 	switchActiveTTL = 10 * time.Minute
 )

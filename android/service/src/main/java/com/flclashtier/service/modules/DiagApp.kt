@@ -18,6 +18,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * 应用/系统侧诊断快照（2026-11-24 用户要求：日志要能回答「当时手机是什么状态」）。
@@ -43,6 +44,24 @@ internal object DiagApp {
 
     private val lock = Any()
     private val tsFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
+
+    /**
+     * 0.9.37：app-diag 的 `t` 必须带显式时区偏移（`+08:00`）。
+     * 以前只写本地时间、无偏移，而 `zt-events.log` 行首是 UTC（`…Z`）—— 两套时间戳
+     * 对不齐就是换网时间线错位的源头（与 #34 同类）。偏移按设备时区实时计算，
+     * 不写死 +08:00，手机换时区时仍然正确。
+     */
+    private fun offsetSuffix(now: Date): String {
+        val offsetMin = TimeZone.getDefault().getOffset(now.time) / 60000
+        val abs = if (offsetMin < 0) -offsetMin else offsetMin
+        return String.format(
+            Locale.US,
+            "%c%02d:%02d",
+            if (offsetMin < 0) '-' else '+',
+            abs / 60,
+            abs % 60,
+        )
+    }
     private var handler: Handler? = null
     private var tick: Runnable? = null
 
@@ -104,7 +123,8 @@ internal object DiagApp {
         val cm = app.getSystemService<ConnectivityManager>()
         val pm = app.getSystemService<PowerManager>()
         val sb = StringBuilder(512)
-        sb.append("{\"t\":\"").append(tsFormat.format(Date())).append('"')
+        val now = Date()
+        sb.append("{\"t\":\"").append(tsFormat.format(now)).append(offsetSuffix(now)).append('"')
         sb.append(",\"tag\":\"").append(tag).append('"')
         sb.append(",\"sdk\":").append(Build.VERSION.SDK_INT)
         sb.append(",\"uptimeMs\":").append(SystemClock.elapsedRealtime())
