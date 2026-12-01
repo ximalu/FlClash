@@ -20,6 +20,7 @@ package zerotier
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -58,6 +59,26 @@ func ZtEventLogPath() string {
 // ztEventLine 渲染一行事件日志。抽成纯函数，测试才能用固定时间断言格式（#34）。
 func ztEventLine(now time.Time, level, msg string) string {
 	return now.Format(ztEventTimeLayout) + " [" + level + "] " + msg + "\n"
+}
+
+// NoteAppEvent 记录一条来自 Android 侧的系统状态事件（#53 观测面 A/B，2026-12-01）。
+//
+// 为什么由 App 自己记、而不靠宏回执/网络回执：换网实验的被测变量就是「对端是否可达」，
+// 任何走网络的回执都会在链路坏的时候丢失（幸存者偏差）；本地事件不受影响，而且时间戳
+// 与 [ZT-SWITCH] / rebind / datapath 同源（time.Now），可直接按时间对齐。
+//
+// 只做清洗（去换行、限长 200 B），空消息直接丢弃；绝不参与任何判定。
+func NoteAppEvent(msg string) {
+	msg = strings.ReplaceAll(msg, "\n", " ")
+	msg = strings.ReplaceAll(msg, "\r", " ")
+	msg = strings.TrimSpace(msg)
+	if msg == "" {
+		return
+	}
+	if len(msg) > 200 {
+		msg = msg[:200]
+	}
+	ZtEventRecord("info", msg)
 }
 
 // ZtEventRecord 追加一行 ZT 事件。失败仅静默降级，绝不影响数据面。

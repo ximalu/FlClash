@@ -298,6 +298,18 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 		zerotier.NoteAppNetState(args.Kind, args.Net, args.Attempt, args.OK, args.BindFailures, args.LastErr)
 		response.success(true)
 		return
+	case ztEventMethod:
+		// Kotlin 推系统状态事件（#53 观测面 A/B）。Go 侧负责时间戳与落盘，
+		// 保证与 [ZT-SWITCH] / rebind 行同一个时钟、同一个文件。纯观测。
+		args := struct {
+			Msg string `json:"msg"`
+		}{}
+		if !decodeMethodArguments(call, response, &args) {
+			return
+		}
+		zerotier.NoteAppEvent(args.Msg)
+		response.success(true)
+		return
 	case getZeroTierStatusMethod:
 		response.success(zerotier.GetRuntimeStatus())
 		return

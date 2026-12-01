@@ -19,6 +19,7 @@ import com.flclashtier.service.models.VpnOptions
 import com.flclashtier.service.models.getIpv4RouteAddress
 import com.flclashtier.service.models.getIpv6RouteAddress
 import com.flclashtier.service.models.toCIDR
+import com.flclashtier.service.modules.LogEvents
 import com.flclashtier.service.modules.PhysicalNetworkTracker
 import com.flclashtier.service.modules.ServiceModules
 import java.net.InetSocketAddress
@@ -63,10 +64,13 @@ class VpnService : SystemVpnService(), ManagedService {
     override fun onCreate() {
         super.onCreate()
         acquireKeepAliveLocks()
+        // 0.9.38 观测面：系统 WiFi 射频开关 / 屏幕 / Doze 变化（本地事件，不走网络）。
+        LogEvents.start(this)
     }
 
     override fun onDestroy() {
         try {
+            LogEvents.stop()
             if (physicalNetworksDelegate.isInitialized()) {
                 physicalNetworks.stop()
             }
