@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +10,13 @@ import 'package:path/path.dart' as p;
 
 /// FlClashTier: ZeroTier 网络设置页（独立栏目）。
 ///
-/// 写入 `HomeDir/zerotier.json`（Go core 在 TUN 启动时读取；改动后重启 VPN 生效）。
-/// 清空 network-id = 禁用 ZeroTier（纯 mihomo 模式，与 M0 行为一致）。
+/// 读写 `HomeDir/zerotier.json`（Go core 在 TUN 启动时读取；改动后重启 VPN 生效）。
+///
+/// 语义（2026-12-03，A1/A2）：
+/// - `network-id` 与 `enabled` 是**两个独立字段**，由 core 的 `setZeroTierConfig`
+///   单点写入、互不覆盖：清空 ID 才会禁用；「停用」保留 ID。
+/// - 只在**失焦 / 回车**时保存。旧实现用 800 ms debounce，0.8 秒内离开页面
+///   改动会被静默丢弃（A5）。
 class ZeroTierView extends ConsumerStatefulWidget {
   const ZeroTierView({super.key});
 
@@ -21,18 +26,24 @@ class ZeroTierView extends ConsumerStatefulWidget {
 
 class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
   final _controller = TextEditingController();
-  Timer? _debounce;
+  final _focus = FocusNode();
   String _status = '';
+  String _savedNwid = '';
+  bool _enabled = true;
+
+  static final _validNWID = RegExp(r'^[0-9a-fA-F]{16}$');
 
   @override
   void initState() {
     super.initState();
+    _focus.addListener(_onFocusChange);
     _load();
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
+    _focus.removeListener(_onFocusChange);
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -44,47 +55,54 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
 
   Future<void> _load() async {
     var nwid = '';
+    var enabled = true;
     try {
       final file = await _configFile();
       if (await file.exists()) {
-        final json = jsonDecode(await file.readAsString());
-        nwid = ((json as Map<String, dynamic>)['network-id'] as String?) ?? '';
+        final json =
+            jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+        nwid = ((json['network-id'] as String?) ?? '').trim();
+        final raw = json['enabled'];
+        enabled = raw is bool ? raw : true; // 旧文件没有该字段 → 启用
       }
     } catch (_) {
       // 文件缺失/损坏 → 视为未配置
     }
-    _controller.text = nwid.trim();
-    _status = nwid.trim().isEmpty
-        ? 'ZeroTier disabled (mihomo only)'
-        : 'ZeroTier network: ${nwid.trim()}';
+    _controller.text = nwid;
+    _savedNwid = nwid;
+    _enabled = enabled;
+    _status = _statusFor(nwid, enabled);
     if (mounted) setState(() {});
+  }
+
+  String _statusFor(String nwid, bool enabled) {
+    if (nwid.isEmpty) return '未配置：仅使用 mihomo（不组网）';
+    if (!enabled) return '已配置 $nwid，但组网已停用（ID 保留）';
+    return '已保存 $nwid，重启 VPN 后生效';
+  }
+
+  void _onFocusChange() {
+    if (!_focus.hasFocus) _save(_controller.text);
   }
 
   Future<void> _save(String value) async {
     final nwid = value.trim();
-    // ZeroTier Network ID 必须是 16 位十六进制；非法值拒绝写入，避免
-    // Go core StartEngine 解析失败后悄悄退回纯 mihomo 模式。
-    final validNWID = RegExp(r'^[0-9a-fA-F]{16}$');
-    if (nwid.isNotEmpty && !validNWID.hasMatch(nwid)) {
+    if (nwid == _savedNwid) return; // 没改动就不写盘
+    // 16 位十六进制；非法值拒绝写入，避免 core 解析失败后静默退回纯 mihomo。
+    if (nwid.isNotEmpty && !_validNWID.hasMatch(nwid)) {
       setState(() {
         _status = '无效：Network ID 必须是 16 位十六进制（当前 ${nwid.length} 位），未保存';
       });
       return;
     }
-    try {
-      final file = await _configFile();
-      if (nwid.isEmpty) {
-        if (await file.exists()) await file.delete();
-        _status = 'ZeroTier disabled (mihomo only)';
-      } else {
-        await file.writeAsString('{"network-id": "$nwid"}\n');
-        _status = 'saved: $nwid — restart VPN to apply';
-      }
-      if (mounted) setState(() {});
-    } catch (err) {
-      _status = 'save failed: $err';
-      if (mounted) setState(() {});
+    final ok = await coreController.setZeroTierConfig(networkId: nwid);
+    if (ok) {
+      _savedNwid = nwid;
+      _status = _statusFor(nwid, _enabled);
+    } else {
+      _status = '保存失败（core 未接受），请检查 ID';
     }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -109,21 +127,21 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 4),
-                TextField(
-                  controller: _controller,
-                  decoration: const InputDecoration(
-                    hintText: '16 位十六进制 Network ID（留空 = 禁用）',
-                    isDense: true,
-                    border: OutlineInputBorder(),
+                Focus(
+                  focusNode: _focus,
+                  child: TextField(
+                    controller: _controller,
+                    decoration: const InputDecoration(
+                      hintText: '16 位十六进制 Network ID（留空 = 未配置）',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    style: theme.textTheme.bodyMedium,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: _save,
+                    onEditingComplete: () => _save(_controller.text),
+                    onTapOutside: (_) => _focus.unfocus(),
                   ),
-                  style: theme.textTheme.bodyMedium,
-                  onChanged: (value) {
-                    _debounce?.cancel();
-                    _debounce = Timer(
-                      const Duration(milliseconds: 800),
-                      () => _save(value),
-                    );
-                  },
                 ),
                 if (_status.isNotEmpty) ...[
                   const SizedBox(height: 4),
@@ -156,7 +174,8 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
             '授权本机节点。',
           ),
           const _StepText(
-            '4. 修改 Network ID 后需重启 VPN 才生效；清空后为纯 mihomo 模式。',
+            '4. 修改 Network ID 或在网络页启用/停用组网，都要重启 VPN 后生效；'
+            '停用组网不会清空 ID。',
           ),
         ],
       ),

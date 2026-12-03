@@ -315,8 +315,8 @@ String? _disabledReason({
 }) {
   final l10n = context.appLocalizations;
   final vpnOff = uiState == NetworkUiState.s0VpnOff;
-  // 2026-11-26 用户要求：删掉出口卡里的「重启 VPN 后生效」两行。
-  // 出口本来就只能随 VPN 起停；运行中开关置灰就够，不再额外解释。
+  // 运行中也可以拨：改的是「下次启动」的偏好，本次运行的引擎不受影响（A1/A2）。
+  // 这里只保留「mihomo 没有独立启停」这一条置灰理由。
   if (!vpnOff) {
     return null;
   }
@@ -433,12 +433,24 @@ class _ExitCard extends ConsumerWidget {
                   ],
                 ),
               ),
-            if (vpnOff && isZeroTier)
+            if (isZeroTier)
               Padding(
                 padding: const EdgeInsets.only(top: 6, right: 8),
                 child: Text(
-                  l10n.networkIntentKept,
+                  // 运行中改的只是「下次启动」的偏好，本次运行不受影响。
+                  vpnOff ? l10n.networkIntentKept : '改动在下次启动 VPN 时生效',
                   style: textTheme.bodySmall?.copyWith(color: scheme.outline),
+                ),
+              ),
+            if (isZeroTier && (state.lastError?.isNotEmpty ?? false))
+              Padding(
+                padding: const EdgeInsets.only(top: 6, right: 8),
+                child: Text(
+                  // A3：失败原因不再只藏在诊断里（完整原文仍进诊断）。
+                  '启动失败：${state.lastError}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(color: scheme.error),
                 ),
               ),
             if (disabledReason != null)
@@ -802,7 +814,8 @@ class _DiagnosticsCard extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(display, style: textTheme.bodySmall),
+            // A4：诊断值可选中复制（Node ID / 地址这类要贴到别处的东西）。
+            child: SelectableText(display, style: textTheme.bodySmall),
           ),
         ],
       ),

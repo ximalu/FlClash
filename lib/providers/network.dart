@@ -111,13 +111,16 @@ Future<Map?> _readJson(File file) async {
   }
 }
 
-/// 旧语义（`Config.Enabled()` = network-id 非空）只用来做**一次性迁移**的默认值，
-/// 迁移完成后意图只读 network.json——否则「启用但还没填 ID」无法表达。
-Future<bool> _hasConfiguredNetworkId() async {
+/// 组网的启用状态以 `zerotier.json` 为**唯一真源**（A1/A2）：ID 有效且没有被
+/// 显式停用。旧文件没有 `enabled` 字段 → 按启用处理（与 0.9.43 及以前一致）。
+/// network.json 里的 `zerotier.enabled` 只是给原生开机守卫看的镜像。
+Future<bool> _readZeroTierEnabled() async {
   final file = await _homeFile(_zeroTierJsonName);
   if (file == null || !await file.exists()) return false;
   final json = await _readJson(file);
-  return _networkIdRegExp.hasMatch(_readString(json, 'network-id'));
+  if (json == null) return false;
+  if (!_networkIdRegExp.hasMatch(_readString(json, 'network-id'))) return false;
+  return _readBool(json, 'enabled', true);
 }
 
 Future<void> _writeIntent(File file, NetworkIntent intent) async {
@@ -175,7 +178,7 @@ Future<NetworkIntent> _loadIntent() async {
         final lastEnabledExit = _readString(json, 'lastEnabledExit');
         return NetworkIntent(
           mihomoEnabled: _readBool(json['mihomo'], 'enabled', true),
-          zerotierEnabled: _readBool(json['zerotier'], 'enabled', true),
+          zerotierEnabled: await _readZeroTierEnabled(),
           probes: probes,
           restoreOnLaunch: _readBool(
             json['startup'],
@@ -190,7 +193,7 @@ Future<NetworkIntent> _loadIntent() async {
     }
     final intent = NetworkIntent(
       mihomoEnabled: true,
-      zerotierEnabled: await _hasConfiguredNetworkId(),
+      zerotierEnabled: await _readZeroTierEnabled(),
     );
     if (file != null) {
       await _writeIntent(file, intent);
@@ -463,12 +466,15 @@ class NetworkStateController extends Notifier<NetworkState> {
 
   /// 出口意图：只写偏好，不直接启停内核。
   ///
-  /// v1 的限制：mihomo/ZT 都随 VPN 服务一起起停，没有独立的运行开关，
-  /// 所以改意图要**下次启动 VPN** 才生效（页面会提示）。
+  /// 组网的偏好写进 `zerotier.json.enabled`（core 唯一读的那个文件）——运行中
+  /// 拨动只是「下次启动生效」，不会再出现「界面说关了、引擎还在跑」（A1/A2）。
   Future<void> setExitEnabled({
     required bool zerotier,
     required bool enabled,
   }) async {
+    if (zerotier) {
+      await coreController.setZeroTierConfig(enabled: enabled);
+    }
     final intent = _intent ??= await _loadIntent();
     _intent = intent.copyWith(
       mihomoEnabled: zerotier ? null : enabled,
@@ -719,7 +725,10 @@ class NetworkStateController extends Notifier<NetworkState> {
     // 实时速率单独一行（不占 ztLines 的 2 行额度，否则会被链路说明行挤掉）
     String? ztTrafficLine;
     late ExitState zerotier;
-    if (!intent.zerotierEnabled) {
+    // 只有「VPN 没在跑 + 偏好不启用」才能写「已关闭」。
+    // 运行中把偏好拨到不启用时，本次运行的引擎还在——写成「已关闭」就是 A2
+    // 那种「界面与实际相反」，这里改为如实显示运行状态 + 「下次启动」提示。
+    if (!intent.zerotierEnabled && !vpnActive) {
       zerotier = ExitState(
         name: 'ZeroTier',
         subtitle: 'ZeroTier',
@@ -764,7 +773,7 @@ class NetworkStateController extends Notifier<NetworkState> {
       zerotier = ExitState(
         name: 'ZeroTier',
         subtitle: 'ZeroTier',
-        enabled: true,
+        enabled: intent.zerotierEnabled,
         status: status,
         lines: ztLines,
         trafficLine: ztTrafficLine,

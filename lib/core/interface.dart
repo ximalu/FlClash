@@ -91,6 +91,10 @@ mixin CoreInterface {
   /// 清空本机日志文件（datapath + events）。只在导出文件已落盘 / 上传成功后调用，
   /// 让每次导出只包含上次导出之后的新内容（#79，2026-12-03）。
   FutureOr<bool> resetLogs();
+
+  /// 组网偏好（A1/A2）：只改 `zerotier.json` 里给出的字段。
+  /// 关掉组网不清 network-id；改 ID 也不改「已停用」。下次启动 VPN 生效。
+  FutureOr<bool> setZeroTierConfig({String? networkId, bool? enabled});
 }
 
 abstract class CoreHandlerInterface with CoreInterface {
@@ -416,6 +420,19 @@ abstract class CoreHandlerInterface with CoreInterface {
   Future<bool> resetLogs() async {
     final data = await _invokeMethod<bool>(
       method: CoreMethod.resetLogs,
+      timeout: const Duration(seconds: 5),
+    );
+    return data ?? false;
+  }
+
+  @override
+  Future<bool> setZeroTierConfig({String? networkId, bool? enabled}) async {
+    final arguments = <String, Object?>{};
+    if (networkId != null) arguments['networkId'] = networkId;
+    if (enabled != null) arguments['enabled'] = enabled;
+    final data = await _invokeMethod<bool>(
+      method: CoreMethod.setZeroTierConfig,
+      arguments: arguments,
       timeout: const Duration(seconds: 5),
     );
     return data ?? false;
