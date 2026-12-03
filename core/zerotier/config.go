@@ -42,6 +42,11 @@ const (
 type Config struct {
 	NetworkID string `json:"network-id"`
 	Port      int    `json:"port,omitempty"`
+
+	// Enable 是「组网启用」偏好：false = 下次启动 VPN 时不建引擎，但**保留
+	// network-id**（用户明确不接受「关掉 = 清空 ID」）。nil = 旧配置没有这个
+	// 字段，按启用处理（与 0.9.43 及以前的行为一致）。
+	Enable *bool `json:"enabled,omitempty"`
 }
 
 // LoadConfig reads <homeDir>/zerotier.json. A missing file means ZeroTier is
@@ -67,8 +72,51 @@ func LoadConfig(homeDir string) (*Config, error) {
 	return cfg, nil
 }
 
-// Enabled reports whether ZeroTier should be started (network-id present).
-func (c *Config) Enabled() bool { return c != nil && c.NetworkID != "" }
+// Enabled reports whether ZeroTier should be started: a network-id must exist
+// and the user must not have turned the exit off.
+func (c *Config) Enabled() bool {
+	return c != nil && c.NetworkID != "" && (c.Enable == nil || *c.Enable)
+}
+
+// SetZeroTierConfig 局部更新 <homeDir>/zerotier.json（#A1/#A2）。
+//
+// 两个字段各自可空：networkID == nil 不动 ID；enabled == nil 不动偏好。
+// 用 map 读-改-写而不是结构体整体覆盖，目的是**不冲掉另一个字段**：
+//   - 关掉组网不能把 network-id 清掉（用户不接受丢 ID）；
+//   - 改 ID 不能把「已停用」偏好悄悄改回启用。
+//
+// 未知字段原样保留。改动在下一次启动 VPN 时生效（core 只在 TUN 启动时读）。
+func SetZeroTierConfig(homeDir string, networkID *string, enabled *bool) error {
+	if homeDir == "" {
+		return errors.New("zerotier: empty home dir")
+	}
+	p := filepath.Join(homeDir, ConfigFileName)
+	raw := map[string]any{}
+	if data, err := os.ReadFile(p); err == nil {
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if networkID != nil {
+		nwid := strings.TrimSpace(*networkID)
+		if nwid != "" {
+			if _, err := ParseNWID(nwid); err != nil {
+				return err
+			}
+		}
+		raw["network-id"] = nwid
+	}
+	if enabled != nil {
+		raw["enabled"] = *enabled
+	}
+	out, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(p, append(out, '\n'), 0o600)
+}
 
 // ParseNWID converts a 16-hex-digit network ID (with or without 0x prefix).
 func ParseNWID(s string) (uint64, error) {

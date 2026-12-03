@@ -126,6 +126,10 @@ const (
 	// resetLogs：日志导出成功后清空本机日志文件（datapath + events），
 	// 让每次导出只包含上次导出之后的新内容（#79，2026-12-03）。
 	resetLogsMethod CoreMethod = "resetLogs"
+
+	// setZeroTierConfig 是 zerotier.json 的唯一写入点（A1/A2）：
+	// 局部更新 network-id / enabled，保留另一个字段。
+	setZeroTierConfigMethod CoreMethod = "setZeroTierConfig"
 )
 
 type CoreMethod string
