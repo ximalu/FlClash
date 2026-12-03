@@ -91,29 +91,31 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m34(a) => "已连接 · ${a} 个出口启用";
 
-  static String m35(a, b) => "无入站 ${a} 秒（期间发了 ${b} 个包）";
+  static String m35(a) => "启动没有生效：${a}";
 
-  static String m36(a, b) => "接收 ${a} · 发送 ${b}";
+  static String m36(a, b) => "无入站 ${a} 秒（期间发了 ${b} 个包）";
 
-  static String m37(a, b) => "正在自动重建连接…（第 ${a}/${b} 次）";
+  static String m37(a, b) => "接收 ${a} · 发送 ${b}";
 
-  static String m38(a) => "已加入网络 ${a}…，尚未分配到 IP";
+  static String m38(a, b) => "正在自动重建连接…（第 ${a}/${b} 次）";
 
-  static String m39(label) => "暂无${label}";
+  static String m39(a) => "已加入网络 ${a}…，尚未分配到 IP";
 
-  static String m40(label) => "${label}必须为数字";
+  static String m40(label) => "暂无${label}";
 
-  static String m41(label) => "${label} 必须在 1024 到 49151 之间";
+  static String m41(label) => "${label}必须为数字";
 
-  static String m42(count) => "${count} 秒";
+  static String m42(label) => "${label} 必须在 1024 到 49151 之间";
 
-  static String m43(count) => "已选择 ${count} 项";
+  static String m43(count) => "${count} 秒";
 
-  static String m44(label) => "${label}必须为URL";
+  static String m44(count) => "已选择 ${count} 项";
 
-  static String m45(count) => "${count} 年前";
+  static String m45(label) => "${label}必须为URL";
 
-  static String m46(count) => "${count} 条路由";
+  static String m46(count) => "${count} 年前";
+
+  static String m47(count) => "${count} 条路由";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -541,6 +543,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkRunning": MessageLookupByLibrary.simpleMessage("运行中"),
     "networkSelfHeal": MessageLookupByLibrary.simpleMessage("自愈次数"),
     "networkServiceConnected": m34,
+    "networkServiceNotEffective": m35,
+    "networkServiceNotEffectiveNoReason": MessageLookupByLibrary.simpleMessage(
+      "请重试或查看日志",
+    ),
     "networkServiceOff": MessageLookupByLibrary.simpleMessage(
       "未运行 · 开启后按保存的偏好启动出口",
     ),
@@ -562,14 +568,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
       "自愈次数已用尽，请关闭再重新开启 VPN",
     ),
-    "networkZtLinkStalled": m35,
-    "networkZtRates": m36,
-    "networkZtRebuilding": m37,
+    "networkZtLinkStalled": m36,
+    "networkZtRates": m37,
+    "networkZtRebuilding": m38,
     "networkZtStarting": MessageLookupByLibrary.simpleMessage("正在连接网络…"),
     "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
       "如果持续超过 1 分钟，请在 ZeroTier Central 确认该节点是否已授权",
     ),
-    "networkZtWaitingIp": m38,
+    "networkZtWaitingIp": m39,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("中性"),
     "noData": MessageLookupByLibrary.simpleMessage("暂无数据"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("暂无快捷键"),
@@ -583,8 +589,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "none": MessageLookupByLibrary.simpleMessage("无"),
     "notSelectedTip": MessageLookupByLibrary.simpleMessage("当前代理组无法选中"),
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage("没有配置文件,请先添加配置文件"),
-    "nullTip": m39,
-    "numberTip": m40,
+    "nullTip": m40,
+    "numberTip": m41,
     "onDemand": MessageLookupByLibrary.simpleMessage("按需运行"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage("配置程序特定场景运行状态"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("仅图标"),
@@ -619,7 +625,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("端口"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("请输入不同的端口"),
-    "portTip": m41,
+    "portTip": m42,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("优先使用DOH的http/3"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("前置条件"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("请按下按键"),
@@ -802,7 +808,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("搜索"),
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
-    "secondsCount": m42,
+    "secondsCount": m43,
     "selectAll": MessageLookupByLibrary.simpleMessage("全选"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("选择代理"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage("选择代理集"),
@@ -810,7 +816,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectSplitStrategy": MessageLookupByLibrary.simpleMessage("请选择分流策略"),
     "selectSubRule": MessageLookupByLibrary.simpleMessage("请选择子规则"),
     "selected": MessageLookupByLibrary.simpleMessage("已选择"),
-    "selectedCountTitle": m43,
+    "selectedCountTitle": m44,
     "settings": MessageLookupByLibrary.simpleMessage("设置"),
     "show": MessageLookupByLibrary.simpleMessage("显示"),
     "shrink": MessageLookupByLibrary.simpleMessage("紧凑"),
@@ -894,7 +900,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "uploadingLogs": MessageLookupByLibrary.simpleMessage("正在上传日志…"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("通过URL获取配置文件"),
-    "urlTip": m44,
+    "urlTip": m45,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("用户代理"),
@@ -910,7 +916,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnTip": MessageLookupByLibrary.simpleMessage("重启VPN后改变生效"),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage("WebDAV配置"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名单模式"),
-    "yearsAgo": m45,
+    "yearsAgo": m46,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("未启用"),
     "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier 日志"),
@@ -921,7 +927,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZeroTier 未配置",
     ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("正常"),
-    "zeroTierRoutesCount": m46,
+    "zeroTierRoutesCount": m47,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("运行中"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("启动中"),
     "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage("引擎启动中"),

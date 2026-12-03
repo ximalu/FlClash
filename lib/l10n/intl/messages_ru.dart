@@ -98,32 +98,34 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m34(a) => "Подключено - выходов активно: ${a}";
 
-  static String m35(a, b) =>
+  static String m35(a) => "Запуск не применился: ${a}";
+
+  static String m36(a, b) =>
       "нет входящих ${a} с (за это время отправлено ${b} пакетов)";
 
-  static String m36(a, b) => "Приём ${a} · Отправка ${b}";
+  static String m37(a, b) => "Приём ${a} · Отправка ${b}";
 
-  static String m37(a, b) =>
+  static String m38(a, b) =>
       "Автоматическое пересоздание socket… (попытка ${a}/${b})";
 
-  static String m38(a) => "Сеть ${a}… подключена, IP ещё не выдан";
+  static String m39(a) => "Сеть ${a}… подключена, IP ещё не выдан";
 
-  static String m39(label) => "${label} пока отсутствуют";
+  static String m40(label) => "${label} пока отсутствуют";
 
-  static String m40(label) => "${label} должно быть числом";
+  static String m41(label) => "${label} должно быть числом";
 
-  static String m41(label) => "${label} должен быть числом от 1024 до 49151";
+  static String m42(label) => "${label} должен быть числом от 1024 до 49151";
 
-  static String m42(count) => "${count} секунд";
+  static String m43(count) => "${count} секунд";
 
-  static String m43(count) => "Выбрано ${count} элементов";
+  static String m44(count) => "Выбрано ${count} элементов";
 
-  static String m44(label) => "${label} должен быть URL";
+  static String m45(label) => "${label} должен быть URL";
 
-  static String m45(count) =>
+  static String m46(count) =>
       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
 
-  static String m46(count) => "маршрутов: ${count}";
+  static String m47(count) => "маршрутов: ${count}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -771,6 +773,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Самовосстановление",
     ),
     "networkServiceConnected": m34,
+    "networkServiceNotEffective": m35,
+    "networkServiceNotEffectiveNoReason": MessageLookupByLibrary.simpleMessage(
+      "повторите или посмотрите логи",
+    ),
     "networkServiceOff": MessageLookupByLibrary.simpleMessage(
       "Не запущен - при включении запускаются сохранённые выходы",
     ),
@@ -804,16 +810,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
       "Попытки самовосстановления исчерпаны — выключите и включите VPN",
     ),
-    "networkZtLinkStalled": m35,
-    "networkZtRates": m36,
-    "networkZtRebuilding": m37,
+    "networkZtLinkStalled": m36,
+    "networkZtRates": m37,
+    "networkZtRebuilding": m38,
     "networkZtStarting": MessageLookupByLibrary.simpleMessage(
       "Подключение к сети…",
     ),
     "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
       "Если это длится больше минуты, проверьте в ZeroTier Central, авторизован ли этот узел",
     ),
-    "networkZtWaitingIp": m38,
+    "networkZtWaitingIp": m39,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("Нейтральные"),
     "noData": MessageLookupByLibrary.simpleMessage("Нет данных"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("Нет горячей клавиши"),
@@ -835,8 +841,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "Нет профиля, пожалуйста, добавьте профиль",
     ),
-    "nullTip": m39,
-    "numberTip": m40,
+    "nullTip": m40,
+    "numberTip": m41,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -893,7 +899,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Введите другой порт",
     ),
-    "portTip": m41,
+    "portTip": m42,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Приоритетное использование HTTP/3 для DOH",
     ),
@@ -1162,7 +1168,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Поиск"),
     "seconds": MessageLookupByLibrary.simpleMessage("Секунд"),
-    "secondsCount": m42,
+    "secondsCount": m43,
     "selectAll": MessageLookupByLibrary.simpleMessage("Выбрать все"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("Выбрать прокси"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage(
@@ -1178,7 +1184,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Пожалуйста, выберите подправило",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Выбрано"),
-    "selectedCountTitle": m43,
+    "selectedCountTitle": m44,
     "settings": MessageLookupByLibrary.simpleMessage("Настройки"),
     "show": MessageLookupByLibrary.simpleMessage("Показать"),
     "shrink": MessageLookupByLibrary.simpleMessage("Сжать"),
@@ -1304,7 +1310,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Получить профиль через URL",
     ),
-    "urlTip": m44,
+    "urlTip": m45,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",
@@ -1328,7 +1334,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage(
       "Режим белого списка",
     ),
-    "yearsAgo": m45,
+    "yearsAgo": m46,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("Отключено"),
     "zeroTierLog": MessageLookupByLibrary.simpleMessage("Журнал ZeroTier"),
@@ -1339,7 +1345,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZeroTier не настроен",
     ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("ОК"),
-    "zeroTierRoutesCount": m46,
+    "zeroTierRoutesCount": m47,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("Работает"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("Запуск"),
     "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage(

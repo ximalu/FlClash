@@ -233,11 +233,26 @@ class _ServiceCard extends ConsumerWidget {
         trailing: Switch(
           value: on,
           onChanged: (want) async {
-            final ok = await ref
+            final result = await ref
                 .read(networkStateProvider.notifier)
                 .setServiceEnabled(want);
-            if (!ok && context.mounted) {
-              _snack(context, l10n.networkNoExitEnabled);
+            if (!context.mounted) return;
+            switch (result) {
+              case ServiceToggleResult.ok:
+                break;
+              case ServiceToggleResult.noExit:
+                _snack(context, l10n.networkNoExitEnabled);
+              case ServiceToggleResult.notEffective:
+                // 别再冒充「出口没开」：这次是调用了但运行态没到位。
+                // 能拿到 core 的 lastError 就带上，拿不到就给通用说明。
+                final reason =
+                    ref.read(networkStateProvider).lastError ?? '';
+                _snack(
+                  context,
+                  l10n.networkServiceNotEffective(
+                    reason.isEmpty ? l10n.networkServiceNotEffectiveNoReason : reason,
+                  ),
+                );
             }
           },
         ),

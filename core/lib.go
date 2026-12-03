@@ -25,6 +25,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 )
@@ -60,13 +61,15 @@ type TunHandler struct {
 	limit *semaphore.Weighted
 }
 
-func (th *TunHandler) start(fd int, stack, address, dns string) {
+// protect 由调用方注入：生产路径传 protectCurrent（按当前代解析），测试/其它
+// 路径可以传自己的实现；引擎持有的是这个函数，不会再绑死在某一代 handler 上。
+func (th *TunHandler) start(fd int, stack, address, dns string, protect func(int) bool) {
 	runLock.Lock()
 	defer runLock.Unlock()
 	_ = th.limit.Acquire(context.TODO(), 4)
 	defer th.limit.Release(4)
 	th.initHook()
-	tunListener := t.Start(fd, stack, address, dns, th.protectFd)
+	tunListener := t.Start(fd, stack, address, dns, protect)
 	if tunListener != nil {
 		log.Infoln("TUN address: %v", tunListener.Address())
 		th.listener = tunListener
@@ -143,7 +146,9 @@ func (th *TunHandler) initHook() {
 			return errBlocked
 		}
 		return conn.Control(func(fd uintptr) {
-			tunHandler.handleProtect(int(fd))
+			if h := currentTunHandler(); h != nil {
+				h.handleProtect(int(fd))
+			}
 		})
 	}
 	process.DefaultPackageNameResolver = func(metadata *constant.Metadata) (string, error) {
@@ -151,7 +156,10 @@ func (th *TunHandler) initHook() {
 		if src == nil || dst == nil {
 			return "", process.ErrInvalidNetwork
 		}
-		return tunHandler.handleResolveProcess(src, dst), nil
+		if h := currentTunHandler(); h != nil {
+			return h.handleResolveProcess(src, dst), nil
+		}
+		return "", nil
 	}
 }
 
@@ -163,14 +171,32 @@ func (th *TunHandler) removeHook() {
 var (
 	tunLock    sync.Mutex
 	errBlocked = errors.New("blocked")
-	tunHandler *TunHandler
+	// tunHandler 每次 TUN 启动都会换成新实例。ZeroTier 引擎可能比 TUN 活得久
+	// （watchdog 的节点重启跑在引擎里），如果它保存的是某一代 handler 的方法值，
+	// TUN 换代后就会读到已释放的 callback → protect=false → 引擎启动被判失败。
+	// 2026-12-03 真机：protect(fd=145) failed: socket would loop back into our
+	// own TUN，正是「关 VPN → 立刻重开」时撞上的。所以对外只暴露一个按当前
+	// handler 动态解析的 protect，用原子指针保证换代时不撕裂。
+	tunHandlerPtr atomic.Pointer[TunHandler]
 )
+
+func currentTunHandler() *TunHandler { return tunHandlerPtr.Load() }
+
+// protectCurrent 是给 ZeroTier 引擎/flow router 用的 protect 入口：
+// 每次调用都解析**当前**这一代 TUN handler，而不是启动那一刻的那一代。
+func protectCurrent(fd int) bool {
+	h := currentTunHandler()
+	if h == nil {
+		return false
+	}
+	return h.protectFd(fd)
+}
 
 func handleStopTun() {
 	tunLock.Lock()
 	defer tunLock.Unlock()
-	if tunHandler != nil {
-		tunHandler.close()
+	if h := currentTunHandler(); h != nil {
+		h.close()
 	}
 }
 
@@ -179,11 +205,12 @@ func handleStartTun(callback unsafe.Pointer, fd int, stack, address, dns string)
 	tunLock.Lock()
 	defer tunLock.Unlock()
 	if fd != 0 {
-		tunHandler = &TunHandler{
+		h := &TunHandler{
 			callback: callback,
 			limit:    semaphore.NewWeighted(4),
 		}
-		tunHandler.start(fd, stack, address, dns)
+		tunHandlerPtr.Store(h)
+		h.start(fd, stack, address, dns, protectCurrent)
 	}
 }
 

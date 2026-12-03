@@ -74,6 +74,9 @@ class NetworkIntent {
   }
 }
 
+/// 总开关一次的结局：成功 / 被「至少一个出口」规则拦下 / 调用了但运行态没到位。
+enum ServiceToggleResult { ok, noExit, notEffective }
+
 const _networkJsonName = 'network.json';
 const _zeroTierJsonName = 'zerotier.json';
 
@@ -438,11 +441,16 @@ class NetworkStateController extends Notifier<NetworkState> {
   /// 总开关：唯一的 VPN 启停入口（服务级，不是出口级）。
   ///
   /// 硬约束：两个出口都关闭时**不**开 VPN —— 开了也没有任何出口，
-  /// 只会给用户一个“连着但什么也不通”的假象。返回 false = 被规则拦下。
-  Future<bool> setServiceEnabled(bool want) async {
+  /// 只会给用户一个“连着但什么也不通”的假象。
+  ///
+  /// 返回值必须区分两种失败：被规则拦下（[ServiceToggleResult.noExit]）和
+  /// 调用之后运行态没到位（[ServiceToggleResult.notEffective]）。以前只返回
+  /// bool，界面一律弹「请先启用至少一个出口」——2026-12-03 用户两次开关都
+  /// 开着却被这么提示，其实真实原因是组网引擎启动失败（见日志 protect 拒绝）。
+  Future<ServiceToggleResult> setServiceEnabled(bool want) async {
     final intent = _intent ??= await _loadIntent();
     if (want && !intent.hasAnyExit) {
-      return false;
+      return ServiceToggleResult.noExit;
     }
     // ⚠️ 必须走 SetupAction，不能直接调 Service().start()/stop()。
     // Service.start() 只叫 Android 服务起来，不启内核监听、也不改
@@ -454,7 +462,7 @@ class NetworkStateController extends Notifier<NetworkState> {
     final running = ref.read(isStartProvider);
     if (running != want) {
       state = _compose();
-      return false;
+      return ServiceToggleResult.notEffective;
     }
     // 只有服务真的到达目标状态才落盘，避免「点了但没起来」被记成用户想开。
     _intent = intent.copyWith(lastServiceOn: running);
@@ -463,7 +471,7 @@ class NetworkStateController extends Notifier<NetworkState> {
       await _writeIntent(file, _intent!);
     }
     state = _compose();
-    return true;
+    return ServiceToggleResult.ok;
   }
 
   /// 出口意图：只写偏好，不直接启停内核。

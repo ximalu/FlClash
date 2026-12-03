@@ -5324,6 +5324,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Start did not take effect: {a}`
+  String networkServiceNotEffective(Object a) {
+    return Intl.message(
+      'Start did not take effect: $a',
+      name: 'networkServiceNotEffective',
+      desc: '',
+      args: [a],
+    );
+  }
+
+  /// `retry or check the logs`
+  String get networkServiceNotEffectiveNoReason {
+    return Intl.message(
+      'retry or check the logs',
+      name: 'networkServiceNotEffectiveNoReason',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Enable at least one exit before turning on the VPN`
   String get networkNoExitEnabled {
     return Intl.message(

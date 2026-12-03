@@ -98,32 +98,34 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m34(a) => "Connected - ${a} exits enabled";
 
-  static String m35(a, b) =>
+  static String m35(a) => "Start did not take effect: ${a}";
+
+  static String m36(a, b) =>
       "no inbound for ${a}s (${b} packets sent meanwhile)";
 
-  static String m36(a, b) => "RX ${a} · TX ${b}";
+  static String m37(a, b) => "RX ${a} · TX ${b}";
 
-  static String m37(a, b) =>
+  static String m38(a, b) =>
       "Rebuilding the socket automatically… (attempt ${a}/${b})";
 
-  static String m38(a) => "Joined network ${a}…, no IP assigned yet";
+  static String m39(a) => "Joined network ${a}…, no IP assigned yet";
 
-  static String m39(label) => "No ${label} yet";
+  static String m40(label) => "No ${label} yet";
 
-  static String m40(label) => "${label} must be a number";
+  static String m41(label) => "${label} must be a number";
 
-  static String m41(label) => "${label} must be between 1024 and 49151";
+  static String m42(label) => "${label} must be between 1024 and 49151";
 
-  static String m42(count) => "${count} seconds";
+  static String m43(count) => "${count} seconds";
 
-  static String m43(count) => "${count} items have been selected";
+  static String m44(count) => "${count} items have been selected";
 
-  static String m44(label) => "${label} must be a url";
+  static String m45(label) => "${label} must be a url";
 
-  static String m45(count) =>
+  static String m46(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
-  static String m46(count) => "${count} routes";
+  static String m47(count) => "${count} routes";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -737,6 +739,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkRunning": MessageLookupByLibrary.simpleMessage("Running"),
     "networkSelfHeal": MessageLookupByLibrary.simpleMessage("Self-heal"),
     "networkServiceConnected": m34,
+    "networkServiceNotEffective": m35,
+    "networkServiceNotEffectiveNoReason": MessageLookupByLibrary.simpleMessage(
+      "retry or check the logs",
+    ),
     "networkServiceOff": MessageLookupByLibrary.simpleMessage(
       "Not running - starts your saved exits when enabled",
     ),
@@ -766,16 +772,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
       "Self-heal attempts exhausted — turn the VPN off and on again",
     ),
-    "networkZtLinkStalled": m35,
-    "networkZtRates": m36,
-    "networkZtRebuilding": m37,
+    "networkZtLinkStalled": m36,
+    "networkZtRates": m37,
+    "networkZtRebuilding": m38,
     "networkZtStarting": MessageLookupByLibrary.simpleMessage(
       "Connecting to the network…",
     ),
     "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
       "If this lasts more than a minute, check in ZeroTier Central that this node is authorized",
     ),
-    "networkZtWaitingIp": m38,
+    "networkZtWaitingIp": m39,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("Neutral"),
     "noData": MessageLookupByLibrary.simpleMessage("No data"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("No HotKey"),
@@ -797,8 +803,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "No profile, Please add a profile",
     ),
-    "nullTip": m39,
-    "numberTip": m40,
+    "nullTip": m40,
+    "numberTip": m41,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -847,7 +853,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Please enter a different port",
     ),
-    "portTip": m41,
+    "portTip": m42,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Prioritize the use of DOH\'s http/3",
     ),
@@ -1104,7 +1110,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Search"),
     "seconds": MessageLookupByLibrary.simpleMessage("Seconds"),
-    "secondsCount": m42,
+    "secondsCount": m43,
     "selectAll": MessageLookupByLibrary.simpleMessage("Select all"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("Select proxies"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage(
@@ -1120,7 +1126,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please select sub rule",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m43,
+    "selectedCountTitle": m44,
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "show": MessageLookupByLibrary.simpleMessage("Show"),
     "shrink": MessageLookupByLibrary.simpleMessage("Shrink"),
@@ -1230,7 +1236,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Obtain profile through URL",
     ),
-    "urlTip": m44,
+    "urlTip": m45,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
@@ -1250,7 +1256,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "WebDAV configuration",
     ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),
-    "yearsAgo": m45,
+    "yearsAgo": m46,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("Disabled"),
     "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier log"),
@@ -1261,7 +1267,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZeroTier is not configured",
     ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "zeroTierRoutesCount": m46,
+    "zeroTierRoutesCount": m47,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("Running"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("Starting"),
     "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage(

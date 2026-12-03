@@ -91,29 +91,31 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m34(a) => "接続済み - ${a} 個の出口が有効";
 
-  static String m35(a, b) => "${a} 秒間受信なし（その間に ${b} パケット送信）";
+  static String m35(a) => "起動が反映されていません：${a}";
 
-  static String m36(a, b) => "受信 ${a} · 送信 ${b}";
+  static String m36(a, b) => "${a} 秒間受信なし（その間に ${b} パケット送信）";
 
-  static String m37(a, b) => "socket を自動再構築中…（${a}/${b} 回目）";
+  static String m37(a, b) => "受信 ${a} · 送信 ${b}";
 
-  static String m38(a) => "ネットワーク ${a}… に参加済み、IP は未割当";
+  static String m38(a, b) => "socket を自動再構築中…（${a}/${b} 回目）";
 
-  static String m39(label) => "まだ${label}はありません";
+  static String m39(a) => "ネットワーク ${a}… に参加済み、IP は未割当";
 
-  static String m40(label) => "${label}は数字でなければなりません";
+  static String m40(label) => "まだ${label}はありません";
 
-  static String m41(label) => "${label} は 1024 から 49151 の間でなければなりません";
+  static String m41(label) => "${label}は数字でなければなりません";
 
-  static String m42(count) => "${count} 秒";
+  static String m42(label) => "${label} は 1024 から 49151 の間でなければなりません";
 
-  static String m43(count) => "${count} 項目が選択されています";
+  static String m43(count) => "${count} 秒";
 
-  static String m44(label) => "${label}はURLである必要があります";
+  static String m44(count) => "${count} 項目が選択されています";
 
-  static String m45(count) => "${count}年前";
+  static String m45(label) => "${label}はURLである必要があります";
 
-  static String m46(count) => "${count} 件のルート";
+  static String m46(count) => "${count}年前";
+
+  static String m47(count) => "${count} 件のルート";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -597,6 +599,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkRunning": MessageLookupByLibrary.simpleMessage("稼働中"),
     "networkSelfHeal": MessageLookupByLibrary.simpleMessage("自己修復"),
     "networkServiceConnected": m34,
+    "networkServiceNotEffective": m35,
+    "networkServiceNotEffectiveNoReason": MessageLookupByLibrary.simpleMessage(
+      "再試行するかログを確認してください",
+    ),
     "networkServiceOff": MessageLookupByLibrary.simpleMessage(
       "停止中 - 有効にすると保存された出口を起動します",
     ),
@@ -620,14 +626,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
       "自動修復の上限に達しました。VPN をオフ/オンし直してください",
     ),
-    "networkZtLinkStalled": m35,
-    "networkZtRates": m36,
-    "networkZtRebuilding": m37,
+    "networkZtLinkStalled": m36,
+    "networkZtRates": m37,
+    "networkZtRebuilding": m38,
     "networkZtStarting": MessageLookupByLibrary.simpleMessage("ネットワークに接続中…"),
     "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
       "1 分以上続く場合は、ZeroTier Central でこのノードが承認済みか確認してください",
     ),
-    "networkZtWaitingIp": m38,
+    "networkZtWaitingIp": m39,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("ニュートラル"),
     "noData": MessageLookupByLibrary.simpleMessage("データなし"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("ホットキーなし"),
@@ -645,8 +651,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "プロファイルがありません。追加してください",
     ),
-    "nullTip": m39,
-    "numberTip": m40,
+    "nullTip": m40,
+    "numberTip": m41,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -689,7 +695,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("ポート"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("別のポートを入力してください"),
-    "portTip": m41,
+    "portTip": m42,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("DOHのHTTP/3を優先使用"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("Prerequisites"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("キーボードを押してください"),
@@ -908,7 +914,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("検索"),
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
-    "secondsCount": m42,
+    "secondsCount": m43,
     "selectAll": MessageLookupByLibrary.simpleMessage("すべて選択"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("プロキシを選択"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage(
@@ -920,7 +926,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "selectSubRule": MessageLookupByLibrary.simpleMessage("サブルールを選択してください"),
     "selected": MessageLookupByLibrary.simpleMessage("選択済み"),
-    "selectedCountTitle": m43,
+    "selectedCountTitle": m44,
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
     "show": MessageLookupByLibrary.simpleMessage("表示"),
     "shrink": MessageLookupByLibrary.simpleMessage("縮小"),
@@ -1010,7 +1016,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "uploadingLogs": MessageLookupByLibrary.simpleMessage("ログをアップロード中…"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("URL経由でプロファイルを取得"),
-    "urlTip": m44,
+    "urlTip": m45,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),
     "userAgent": MessageLookupByLibrary.simpleMessage("ユーザーエージェント"),
@@ -1026,7 +1032,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnTip": MessageLookupByLibrary.simpleMessage("変更はVPN再起動後に有効"),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage("WebDAV設定"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),
-    "yearsAgo": m45,
+    "yearsAgo": m46,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("無効"),
     "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier ログ"),
@@ -1037,7 +1043,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZeroTier が設定されていません",
     ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("正常"),
-    "zeroTierRoutesCount": m46,
+    "zeroTierRoutesCount": m47,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("実行中"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("起動中"),
     "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage("エンジン起動中"),

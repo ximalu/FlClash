@@ -643,6 +643,8 @@
   "networkObservationGapValue": "{a} мин (база сброшена)",
   "startupRestore": "Восстанавливать VPN при запуске",
   "startupRestoreDesc": "Включать VPN при открытии приложения, если он был включён в прошлый раз. Автозапуск при загрузке управляется системной настройкой «Постоянная VPN».",
+  "networkServiceNotEffective": "Запуск не применился: {a}",
+  "networkServiceNotEffectiveNoReason": "повторите или посмотрите логи",
   "networkNoExitEnabled": "Сначала включите хотя бы один выход, потом VPN",
   "networkExitTakesEffectLater": "Применится после перезапуска VPN",
   "networkPeersDevices": "Пиров-устройств: {a}",
