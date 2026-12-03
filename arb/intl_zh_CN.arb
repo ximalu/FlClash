@@ -646,5 +646,10 @@
   "networkExitTakesEffectLater": "重启 VPN 后生效",
   "networkPeersDevices": "{a} 个设备对端",
   "networkPeerPaths": "{a} 条路径",
-  "networkZtRates": "接收 {a} · 发送 {b}"
+  "networkZtRates": "接收 {a} · 发送 {b}",
+  "uploadLogs": "上传日志",
+  "uploadingLogs": "正在上传日志…",
+  "uploadSuccess": "日志已上传",
+  "networkUnreachable": "网络不通或超时",
+  "uploadFailed": "上传失败"
 }

@@ -1596,18 +1596,13 @@ class AppLocalizations {
 
   /// `DNS Guard`
   String get dnsGuard {
-    return Intl.message(
-      'DNS Guard',
-      name: 'dnsGuard',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('DNS Guard', name: 'dnsGuard', desc: '', args: []);
   }
 
-  /// `Use the built-in DNS when the profile hands DNS to overseas servers`
+  /// `Resolve only known-foreign domains overseas, everything else domestically (overrides the profile DNS when on) (turn off to respect the profile as-is)`
   String get dnsGuardDesc {
     return Intl.message(
-      'Use the built-in DNS when the profile hands DNS to overseas servers',
+      'Resolve only known-foreign domains overseas, everything else domestically (overrides the profile DNS when on) (turn off to respect the profile as-is)',
       name: 'dnsGuardDesc',
       desc: '',
       args: [],
@@ -4544,24 +4539,9 @@ class AppLocalizations {
     );
   }
 
-  /// `Clear logs`
-  String get clearLogs {
-    return Intl.message(
-      'Clear logs',
-      name: 'clearLogs',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `ZeroTier`
   String get zeroTier {
-    return Intl.message(
-      'ZeroTier',
-      name: 'zeroTier',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('ZeroTier', name: 'zeroTier', desc: '', args: []);
   }
 
   /// `ZeroTier log`
@@ -4574,7 +4554,7 @@ class AppLocalizations {
     );
   }
 
-  /// `ZeroTier log switch description`
+  /// `Diagnostic file is always recorded (~1-2 MB/day); the switch only affects this list.`
   String get zeroTierLogDesc {
     return Intl.message(
       'Diagnostic file is always recorded (~1-2 MB/day); the switch only affects this list.',
@@ -4606,22 +4586,22 @@ class AppLocalizations {
 
   /// `OK`
   String get zeroTierOk {
+    return Intl.message('OK', name: 'zeroTierOk', desc: '', args: []);
+  }
+
+  /// `{count} routes`
+  String zeroTierRoutesCount(Object count) {
     return Intl.message(
-      'OK',
-      name: 'zeroTierOk',
+      '$count routes',
+      name: 'zeroTierRoutesCount',
       desc: '',
-      args: [],
+      args: [count],
     );
   }
 
   /// `Running`
   String get zeroTierRunning {
-    return Intl.message(
-      'Running',
-      name: 'zeroTierRunning',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Running', name: 'zeroTierRunning', desc: '', args: []);
   }
 
   /// `Engine running, waiting for IP`
@@ -4676,12 +4656,7 @@ class AppLocalizations {
 
   /// `Stopped`
   String get zeroTierStopped {
-    return Intl.message(
-      'Stopped',
-      name: 'zeroTierStopped',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Stopped', name: 'zeroTierStopped', desc: '', args: []);
   }
 
   /// `Engine stopped`
@@ -4694,303 +4669,317 @@ class AppLocalizations {
     );
   }
 
-  /// `{count} routes`
-  String zeroTierRoutesCount(Object count) {
-    return Intl.message(
-      '$count routes',
-      name: 'zeroTierRoutesCount',
-      desc: '',
-      args: [count],
-    );
+  /// `Clear logs`
+  String get clearLogs {
+    return Intl.message('Clear logs', name: 'clearLogs', desc: '', args: []);
   }
+
+  /// `Static prototype - demo data, layout and state semantics only`
   String get networkPrototypeBanner {
     return Intl.message(
       'Static prototype - demo data, layout and state semantics only',
       name: 'networkPrototypeBanner',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Re-test`
   String get networkRetest {
-    return Intl.message(
-      'Re-test',
-      name: 'networkRetest',
-      desc: '',
-    );
+    return Intl.message('Re-test', name: 'networkRetest', desc: '', args: []);
   }
 
+  /// `Debug: switch prototype state`
   String get networkPrototypeSwitch {
     return Intl.message(
       'Debug: switch prototype state',
       name: 'networkPrototypeSwitch',
       desc: '',
+      args: [],
     );
   }
 
+  /// `VPN service`
   String get networkVpnService {
     return Intl.message(
       'VPN service',
       name: 'networkVpnService',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Not running - starts your saved exits when enabled`
   String get networkServiceOff {
     return Intl.message(
       'Not running - starts your saved exits when enabled',
       name: 'networkServiceOff',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Exits`
   String get networkExits {
-    return Intl.message(
-      'Exits',
-      name: 'networkExits',
-      desc: '',
-    );
+    return Intl.message('Exits', name: 'networkExits', desc: '', args: []);
   }
 
+  /// `Proxy`
   String get networkProxy {
-    return Intl.message(
-      'Proxy',
-      name: 'networkProxy',
-      desc: '',
-    );
+    return Intl.message('Proxy', name: 'networkProxy', desc: '', args: []);
   }
 
+  /// `Virtual network`
   String get networkVirtualNetwork {
     return Intl.message(
       'Virtual network',
       name: 'networkVirtualNetwork',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Stopped`
   String get networkStopped {
-    return Intl.message(
-      'Stopped',
-      name: 'networkStopped',
-      desc: '',
-    );
+    return Intl.message('Stopped', name: 'networkStopped', desc: '', args: []);
   }
 
+  /// `Start failed`
   String get networkStartFailed {
     return Intl.message(
       'Start failed',
       name: 'networkStartFailed',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Disabled`
   String get networkNotEnabled {
     return Intl.message(
       'Disabled',
       name: 'networkNotEnabled',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Starting`
   String get networkStarting {
     return Intl.message(
       'Starting',
       name: 'networkStarting',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Running`
   String get networkRunning {
-    return Intl.message(
-      'Running',
-      name: 'networkRunning',
-      desc: '',
-    );
+    return Intl.message('Running', name: 'networkRunning', desc: '', args: []);
   }
 
+  /// `Link down`
   String get networkLinkDown {
     return Intl.message(
       'Link down',
       name: 'networkLinkDown',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Waiting for config`
   String get networkWaitingConfig {
     return Intl.message(
       'Waiting for config',
       name: 'networkWaitingConfig',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Direct`
   String get networkDirect {
-    return Intl.message(
-      'Direct',
-      name: 'networkDirect',
-      desc: '',
-    );
+    return Intl.message('Direct', name: 'networkDirect', desc: '', args: []);
   }
 
+  /// `Relay`
   String get networkRelay {
-    return Intl.message(
-      'Relay',
-      name: 'networkRelay',
-      desc: '',
-    );
+    return Intl.message('Relay', name: 'networkRelay', desc: '', args: []);
   }
 
+  /// `No peers`
   String get networkNoPeers {
-    return Intl.message(
-      'No peers',
-      name: 'networkNoPeers',
-      desc: '',
-    );
+    return Intl.message('No peers', name: 'networkNoPeers', desc: '', args: []);
   }
 
+  /// `Requires core lifecycle rework`
   String get networkProxyLifecycleNote {
     return Intl.message(
       'Requires core lifecycle rework',
       name: 'networkProxyLifecycleNote',
       desc: '',
+      args: [],
     );
   }
 
+  /// `VPN not running`
   String get networkVpnNotRunning {
     return Intl.message(
       'VPN not running',
       name: 'networkVpnNotRunning',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Preference kept, applied when VPN starts`
   String get networkIntentKept {
     return Intl.message(
       'Preference kept, applied when VPN starts',
       name: 'networkIntentKept',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Static prototype: not wired yet`
   String get networkPrototypeAction {
     return Intl.message(
       'Static prototype: not wired yet',
       name: 'networkPrototypeAction',
       desc: '',
+      args: [],
     );
   }
 
+  /// `No probe targets yet.`
   String get networkNoProbeTargets {
     return Intl.message(
       'No probe targets yet.',
       name: 'networkNoProbeTargets',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Add an address to see whether it is reachable from this device.`
   String get networkProbeHint {
     return Intl.message(
       'Add an address to see whether it is reachable from this device.',
       name: 'networkProbeHint',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Add probe target`
   String get networkAddProbe {
     return Intl.message(
       'Add probe target',
       name: 'networkAddProbe',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Not checked`
   String get networkNotChecked {
     return Intl.message(
       'Not checked',
       name: 'networkNotChecked',
       desc: '',
+      args: [],
     );
   }
 
+  /// `OK`
   String get networkProbeOk {
-    return Intl.message(
-      'OK',
-      name: 'networkProbeOk',
-      desc: '',
-    );
+    return Intl.message('OK', name: 'networkProbeOk', desc: '', args: []);
   }
 
+  /// `Timeout`
   String get networkProbeTimeout {
     return Intl.message(
       'Timeout',
       name: 'networkProbeTimeout',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Peers`
   String get networkPeers {
-    return Intl.message(
-      'Peers',
-      name: 'networkPeers',
-      desc: '',
-    );
+    return Intl.message('Peers', name: 'networkPeers', desc: '', args: []);
   }
 
+  /// `No peers (ZeroTier peers are lazy; an idle network has no entries)`
   String get networkPeersEmptyDetail {
     return Intl.message(
       'No peers (ZeroTier peers are lazy; an idle network has no entries)',
       name: 'networkPeersEmptyDetail',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Diagnostics`
   String get networkDiagnostics {
     return Intl.message(
       'Diagnostics',
       name: 'networkDiagnostics',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Managed routes`
   String get networkManagedRoutes {
     return Intl.message(
       'Managed routes',
       name: 'networkManagedRoutes',
       desc: '',
+      args: [],
     );
   }
 
+  /// `UDP port`
   String get networkUdpPort {
-    return Intl.message(
-      'UDP port',
-      name: 'networkUdpPort',
-      desc: '',
-    );
+    return Intl.message('UDP port', name: 'networkUdpPort', desc: '', args: []);
   }
 
+  /// `Socket gen`
   String get networkSocketGen {
     return Intl.message(
       'Socket gen',
       name: 'networkSocketGen',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Self-heal`
   String get networkSelfHeal {
     return Intl.message(
       'Self-heal',
       name: 'networkSelfHeal',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Last error`
   String get networkLastError {
     return Intl.message(
       'Last error',
       name: 'networkLastError',
       desc: '',
+      args: [],
     );
   }
 
+  /// `Connected - {a} exits enabled`
   String networkServiceConnected(Object a) {
     return Intl.message(
       'Connected - $a exits enabled',
@@ -5000,15 +4989,17 @@ class AppLocalizations {
     );
   }
 
+  /// `{a} device peers · {b} direct · {c} relay`
   String networkPeersSummary(Object a, Object b, Object c) {
     return Intl.message(
-      '$a peers - $b direct - $c relay',
+      '$a device peers · $b direct · $c relay',
       name: 'networkPeersSummary',
       desc: '',
       args: [a, b, c],
     );
   }
 
+  /// `{a} - VPN not running`
   String networkReasonVpnOff(Object a) {
     return Intl.message(
       '$a - VPN not running',
@@ -5018,6 +5009,7 @@ class AppLocalizations {
     );
   }
 
+  /// `{a}s ago`
   String networkCheckedAgo(Object a) {
     return Intl.message(
       '${a}s ago',
@@ -5027,42 +5019,17 @@ class AppLocalizations {
     );
   }
 
+  /// `TCP ok {a}/{b}`
   String networkProbeRate(Object a, Object b) {
     return Intl.message(
-      'OK $a/$b',
+      'TCP ok $a/$b',
       name: 'networkProbeRate',
       desc: '',
       args: [a, b],
     );
   }
 
-  String networkProbeAgoSeconds(Object a) {
-    return Intl.message(
-      'Checked ${a}s ago',
-      name: 'networkProbeAgoSeconds',
-      desc: '',
-      args: [a],
-    );
-  }
-
-  String networkProbeTimedOutFor(Object a) {
-    return Intl.message(
-      'Timed out ${a}s',
-      name: 'networkProbeTimedOutFor',
-      desc: '',
-      args: [a],
-    );
-  }
-
-  String networkProbeLastOutage(Object a) {
-    return Intl.message(
-      'Last timeout lasted ${a}s',
-      name: 'networkProbeLastOutage',
-      desc: '',
-      args: [a],
-    );
-  }
-
+  /// `{a} routes`
   String networkRouteCount(Object a) {
     return Intl.message(
       '$a routes',
@@ -5071,13 +5038,42 @@ class AppLocalizations {
       args: [a],
     );
   }
+
+  /// `Probes`
   String get networkProbes {
+    return Intl.message('Probes', name: 'networkProbes', desc: '', args: []);
+  }
+
+  /// `Checked ${a}s ago`
+  String networkProbeAgoSeconds(Object a) {
     return Intl.message(
-      'Probes',
-      name: 'networkProbes',
+      'Checked \$${a}s ago',
+      name: 'networkProbeAgoSeconds',
       desc: '',
+      args: [a],
     );
   }
+
+  /// `Timed out ${a}s`
+  String networkProbeTimedOutFor(Object a) {
+    return Intl.message(
+      'Timed out \$${a}s',
+      name: 'networkProbeTimedOutFor',
+      desc: '',
+      args: [a],
+    );
+  }
+
+  /// `Last timeout lasted ${a}s`
+  String networkProbeLastOutage(Object a) {
+    return Intl.message(
+      'Last timeout lasted \$${a}s',
+      name: 'networkProbeLastOutage',
+      desc: '',
+      args: [a],
+    );
+  }
+
   /// `Live data`
   String get networkLiveData {
     return Intl.message(
@@ -5087,6 +5083,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `mixed port {a}`
   String networkMixedPort(Object a) {
     return Intl.message(
@@ -5096,6 +5093,7 @@ class AppLocalizations {
       args: [a],
     );
   }
+
   /// `Joined network {a}…, no IP assigned yet`
   String networkZtWaitingIp(Object a) {
     return Intl.message(
@@ -5105,6 +5103,7 @@ class AppLocalizations {
       args: [a],
     );
   }
+
   /// `If this lasts more than a minute, check in ZeroTier Central that this node is authorized`
   String get networkZtWaitingHint {
     return Intl.message(
@@ -5114,6 +5113,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Connecting to the network…`
   String get networkZtStarting {
     return Intl.message(
@@ -5123,6 +5123,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Disabled in settings · private hosts unreachable`
   String get networkZtDisabledLine {
     return Intl.message(
@@ -5132,15 +5133,17 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `no inbound for {a}s ({b} packets sent meanwhile)`
   String networkZtLinkStalled(Object a, Object b) {
     return Intl.message(
-      'no inbound for $a seconds ($b packets sent meanwhile)',
+      'no inbound for ${a}s ($b packets sent meanwhile)',
       name: 'networkZtLinkStalled',
       desc: '',
       args: [a, b],
     );
   }
+
   /// `Rebuilding the socket automatically… (attempt {a}/{b})`
   String networkZtRebuilding(Object a, Object b) {
     return Intl.message(
@@ -5150,6 +5153,7 @@ class AppLocalizations {
       args: [a, b],
     );
   }
+
   /// `Self-heal attempts exhausted — turn the VPN off and on again`
   String get networkZtHealExhausted {
     return Intl.message(
@@ -5159,7 +5163,8 @@ class AppLocalizations {
       args: [],
     );
   }
-  /// `{a} peers · connection type unknown`
+
+  /// `{a} device peers · connection type unknown`
   String networkPeersSummaryUnknown(Object a) {
     return Intl.message(
       '$a device peers · connection type unknown',
@@ -5168,15 +5173,17 @@ class AppLocalizations {
       args: [a],
     );
   }
-  /// `{a}+ peers · connection type unknown`
+
+  /// `{a}+ device peers`
   String networkPeersTruncated(Object a) {
     return Intl.message(
-      '$a+ device peers · connection type unknown',
+      '$a+ device peers',
       name: 'networkPeersTruncated',
       desc: '',
       args: [a],
     );
   }
+
   /// `IP addresses only (no DNS lookup)`
   String get networkProbeIpOnly {
     return Intl.message(
@@ -5186,6 +5193,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Port must be 1-65535`
   String get networkProbeInvalidPort {
     return Intl.message(
@@ -5195,6 +5203,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `last packet {a} min ago`
   String networkPeerStale(Object a) {
     return Intl.message(
@@ -5204,6 +5213,7 @@ class AppLocalizations {
       args: [a],
     );
   }
+
   /// `App version`
   String get networkAppVersion {
     return Intl.message(
@@ -5213,6 +5223,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Link recovery`
   String get networkRecoveryState {
     return Intl.message(
@@ -5222,6 +5233,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Verifying recovery`
   String get networkRecoveryPending {
     return Intl.message(
@@ -5231,6 +5243,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Inbound data observed`
   String get networkRecoveryRecovered {
     return Intl.message(
@@ -5240,6 +5253,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Active check failed`
   String get networkRecoveryFailed {
     return Intl.message(
@@ -5249,6 +5263,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Not enough evidence yet`
   String get networkRecoveryInconclusive {
     return Intl.message(
@@ -5258,6 +5273,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Observation gap`
   String get networkObservationGap {
     return Intl.message(
@@ -5267,6 +5283,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `{a} min (baseline reset)`
   String networkObservationGapValue(Object a) {
     return Intl.message(
@@ -5276,6 +5293,7 @@ class AppLocalizations {
       args: [a],
     );
   }
+
   /// `Restore VPN on app launch`
   String get startupRestore {
     return Intl.message(
@@ -5285,7 +5303,8 @@ class AppLocalizations {
       args: [],
     );
   }
-  /// `Turn the VPN back on when you open the app ...`
+
+  /// `Turn the VPN back on when you open the app if it was running last time. Boot start is controlled by the system "Always-on VPN" setting.`
   String get startupRestoreDesc {
     return Intl.message(
       'Turn the VPN back on when you open the app if it was running last time. Boot start is controlled by the system "Always-on VPN" setting.',
@@ -5294,6 +5313,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Enable at least one exit before turning on the VPN`
   String get networkNoExitEnabled {
     return Intl.message(
@@ -5303,6 +5323,7 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `Takes effect after the VPN restarts`
   String get networkExitTakesEffectLater {
     return Intl.message(
@@ -5312,31 +5333,79 @@ class AppLocalizations {
       args: [],
     );
   }
+
   /// `{a} device peers`
   String networkPeersDevices(Object a) {
     return Intl.message(
-      '$a 个设备对端',
+      '$a device peers',
       name: 'networkPeersDevices',
       desc: '',
       args: [a],
     );
   }
+
   /// `{a} paths`
   String networkPeerPaths(Object a) {
     return Intl.message(
-      '$a 条路径',
+      '$a paths',
       name: 'networkPeerPaths',
       desc: '',
       args: [a],
     );
   }
+
   /// `RX {a} · TX {b}`
   String networkZtRates(Object a, Object b) {
     return Intl.message(
-      '接收 $a · 发送 $b',
+      'RX $a · TX $b',
       name: 'networkZtRates',
       desc: '',
       args: [a, b],
+    );
+  }
+
+  /// `Upload logs`
+  String get uploadLogs {
+    return Intl.message('Upload logs', name: 'uploadLogs', desc: '', args: []);
+  }
+
+  /// `Uploading logs…`
+  String get uploadingLogs {
+    return Intl.message(
+      'Uploading logs…',
+      name: 'uploadingLogs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Logs uploaded`
+  String get uploadSuccess {
+    return Intl.message(
+      'Logs uploaded',
+      name: 'uploadSuccess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Network unreachable or timed out`
+  String get networkUnreachable {
+    return Intl.message(
+      'Network unreachable or timed out',
+      name: 'networkUnreachable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Upload failed`
+  String get uploadFailed {
+    return Intl.message(
+      'Upload failed',
+      name: 'uploadFailed',
+      desc: '',
+      args: [],
     );
   }
 }

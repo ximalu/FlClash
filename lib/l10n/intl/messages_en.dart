@@ -66,60 +66,64 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m18(count) =>
       "${Intl.plural(count, one: '1 month ago', other: '${count} months ago')}";
 
-  static String m19(label) => "No ${label} yet";
+  static String m19(a) => "${a}s ago";
 
-  static String m20(label) => "${label} must be a number";
+  static String m20(a) => "mixed port ${a}";
 
-  static String m21(label) => "${label} must be between 1024 and 49151";
+  static String m21(a) => "${a} min (baseline reset)";
 
-  static String m22(count) => "${count} seconds";
+  static String m22(a) => "${a} paths";
 
-  static String m23(count) => "${count} items have been selected";
+  static String m23(a) => "last packet ${a} min ago";
 
-  static String m24(label) => "${label} must be a url";
+  static String m24(a) => "${a} device peers";
 
-  static String m25(count) =>
+  static String m25(a, b, c) => "${a} device peers · ${b} direct · ${c} relay";
+
+  static String m26(a) => "${a} device peers · connection type unknown";
+
+  static String m27(a) => "${a}+ device peers";
+
+  static String m28(a) => "Checked \$${a}s ago";
+
+  static String m29(a) => "Last timeout lasted \$${a}s";
+
+  static String m30(a, b) => "TCP ok ${a}/${b}";
+
+  static String m31(a) => "Timed out \$${a}s";
+
+  static String m32(a) => "${a} - VPN not running";
+
+  static String m33(a) => "${a} routes";
+
+  static String m34(a) => "Connected - ${a} exits enabled";
+
+  static String m35(a, b) =>
+      "no inbound for ${a}s (${b} packets sent meanwhile)";
+
+  static String m36(a, b) => "RX ${a} · TX ${b}";
+
+  static String m37(a, b) =>
+      "Rebuilding the socket automatically… (attempt ${a}/${b})";
+
+  static String m38(a) => "Joined network ${a}…, no IP assigned yet";
+
+  static String m39(label) => "No ${label} yet";
+
+  static String m40(label) => "${label} must be a number";
+
+  static String m41(label) => "${label} must be between 1024 and 49151";
+
+  static String m42(count) => "${count} seconds";
+
+  static String m43(count) => "${count} items have been selected";
+
+  static String m44(label) => "${label} must be a url";
+
+  static String m45(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
-  static String m26(count) => "${count} routes";
-
-  static String m27(a) => "Connected - ${a} exits enabled";
-
-  static String m28(a, b, c) => "${a} peers - ${b} direct - ${c} relay";
-
-  static String m29(a) => "${a} - VPN not running";
-
-  static String m30(a) => "${a}s ago";
-
-  static String m31(a, b) => "TCP ok ${a}/${b}";
-
-  static String m32(a) => "${a} routes";
-
-  static String m33(a) => "mixed port ${a}";
-
-  static String m34(a) => "Joined network ${a}…, no IP assigned yet";
-
-  static String m35(a, b) => "no inbound for ${a}s (${b} packets sent meanwhile)";
-
-  static String m36(a, b) => "Rebuilding the socket automatically… (attempt ${a}/${b})";
-
-  static String m37(a) => "${a} peers · connection type unknown";
-
-  static String m38(a) => "${a}+ device peers";
-
-  static String m39(a) => "last packet ${a} min ago";
-
-  static String m40(a) => "${a} min (baseline reset)";
-
-  static String m41(a) => "${a} device peers";
-
-  static String m42(a) => "${a} paths";
-
-  static String m43(a, b) => "RX ${a} · TX ${b}";
-  static String m44(a) => "Checked ${a}s ago";
-
-  static String m45(a) => "Timed out ${a}s";
-  static String m46(a) => "Last timeout lasted ${a}s";
+  static String m46(count) => "${count} routes";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -262,6 +266,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "The current application is already the latest version",
     ),
     "clearData": MessageLookupByLibrary.simpleMessage("Clear Data"),
+    "clearLogs": MessageLookupByLibrary.simpleMessage("Clear logs"),
     "clipboardExport": MessageLookupByLibrary.simpleMessage("Export clipboard"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("Clipboard import"),
     "color": MessageLookupByLibrary.simpleMessage("Color"),
@@ -380,6 +385,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "dnsDesc": MessageLookupByLibrary.simpleMessage(
       "Update DNS related settings",
+    ),
+    "dnsGuard": MessageLookupByLibrary.simpleMessage("DNS Guard"),
+    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
+      "Resolve only known-foreign domains overseas, everything else domestically (overrides the profile DNS when on) (turn off to respect the profile as-is)",
     ),
     "dnsHijacking": MessageLookupByLibrary.simpleMessage("DNS hijacking"),
     "dnsMode": MessageLookupByLibrary.simpleMessage("DNS mode"),
@@ -623,17 +632,147 @@ class MessageLookup extends MessageLookupByLibrary {
       "Specify the corresponding nameserver policy",
     ),
     "network": MessageLookupByLibrary.simpleMessage("Network"),
+    "networkAddProbe": MessageLookupByLibrary.simpleMessage("Add probe target"),
+    "networkAppVersion": MessageLookupByLibrary.simpleMessage("App version"),
+    "networkCheckedAgo": m19,
     "networkDesc": MessageLookupByLibrary.simpleMessage(
       "Modify network-related settings",
     ),
     "networkDetection": MessageLookupByLibrary.simpleMessage(
       "Network detection",
     ),
+    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("Diagnostics"),
+    "networkDirect": MessageLookupByLibrary.simpleMessage("Direct"),
     "networkException": MessageLookupByLibrary.simpleMessage(
       "Network exception, please check your connection and try again",
     ),
+    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage(
+      "Takes effect after the VPN restarts",
+    ),
+    "networkExits": MessageLookupByLibrary.simpleMessage("Exits"),
+    "networkIntentKept": MessageLookupByLibrary.simpleMessage(
+      "Preference kept, applied when VPN starts",
+    ),
+    "networkLastError": MessageLookupByLibrary.simpleMessage("Last error"),
+    "networkLinkDown": MessageLookupByLibrary.simpleMessage("Link down"),
+    "networkLiveData": MessageLookupByLibrary.simpleMessage("Live data"),
+    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage(
+      "Managed routes",
+    ),
+    "networkMixedPort": m20,
+    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage(
+      "Enable at least one exit before turning on the VPN",
+    ),
+    "networkNoPeers": MessageLookupByLibrary.simpleMessage("No peers"),
+    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage(
+      "No probe targets yet.",
+    ),
+    "networkNotChecked": MessageLookupByLibrary.simpleMessage("Not checked"),
+    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("Disabled"),
+    "networkObservationGap": MessageLookupByLibrary.simpleMessage(
+      "Observation gap",
+    ),
+    "networkObservationGapValue": m21,
+    "networkPeerPaths": m22,
+    "networkPeerStale": m23,
+    "networkPeers": MessageLookupByLibrary.simpleMessage("Peers"),
+    "networkPeersDevices": m24,
+    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage(
+      "No peers (ZeroTier peers are lazy; an idle network has no entries)",
+    ),
+    "networkPeersSummary": m25,
+    "networkPeersSummaryUnknown": m26,
+    "networkPeersTruncated": m27,
+    "networkProbeAgoSeconds": m28,
+    "networkProbeHint": MessageLookupByLibrary.simpleMessage(
+      "Add an address to see whether it is reachable from this device.",
+    ),
+    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage(
+      "Port must be 1-65535",
+    ),
+    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage(
+      "IP addresses only (no DNS lookup)",
+    ),
+    "networkProbeLastOutage": m29,
+    "networkProbeOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "networkProbeRate": m30,
+    "networkProbeTimedOutFor": m31,
+    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("Timeout"),
+    "networkProbes": MessageLookupByLibrary.simpleMessage("Probes"),
+    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage(
+      "Static prototype: not wired yet",
+    ),
+    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage(
+      "Static prototype - demo data, layout and state semantics only",
+    ),
+    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage(
+      "Debug: switch prototype state",
+    ),
+    "networkProxy": MessageLookupByLibrary.simpleMessage("Proxy"),
+    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage(
+      "Requires core lifecycle rework",
+    ),
+    "networkReasonVpnOff": m32,
+    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage(
+      "Active check failed",
+    ),
+    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage(
+      "Not enough evidence yet",
+    ),
+    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage(
+      "Verifying recovery",
+    ),
+    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage(
+      "Inbound data observed",
+    ),
+    "networkRecoveryState": MessageLookupByLibrary.simpleMessage(
+      "Link recovery",
+    ),
+    "networkRelay": MessageLookupByLibrary.simpleMessage("Relay"),
+    "networkRetest": MessageLookupByLibrary.simpleMessage("Re-test"),
+    "networkRouteCount": m33,
+    "networkRunning": MessageLookupByLibrary.simpleMessage("Running"),
+    "networkSelfHeal": MessageLookupByLibrary.simpleMessage("Self-heal"),
+    "networkServiceConnected": m34,
+    "networkServiceOff": MessageLookupByLibrary.simpleMessage(
+      "Not running - starts your saved exits when enabled",
+    ),
+    "networkSocketGen": MessageLookupByLibrary.simpleMessage("Socket gen"),
     "networkSpeed": MessageLookupByLibrary.simpleMessage("Network speed"),
+    "networkStartFailed": MessageLookupByLibrary.simpleMessage("Start failed"),
+    "networkStarting": MessageLookupByLibrary.simpleMessage("Starting"),
+    "networkStopped": MessageLookupByLibrary.simpleMessage("Stopped"),
     "networkType": MessageLookupByLibrary.simpleMessage("Network type"),
+    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP port"),
+    "networkUnreachable": MessageLookupByLibrary.simpleMessage(
+      "Network unreachable or timed out",
+    ),
+    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage(
+      "Virtual network",
+    ),
+    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage(
+      "VPN not running",
+    ),
+    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN service"),
+    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage(
+      "Waiting for config",
+    ),
+    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage(
+      "Disabled in settings · private hosts unreachable",
+    ),
+    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
+      "Self-heal attempts exhausted — turn the VPN off and on again",
+    ),
+    "networkZtLinkStalled": m35,
+    "networkZtRates": m36,
+    "networkZtRebuilding": m37,
+    "networkZtStarting": MessageLookupByLibrary.simpleMessage(
+      "Connecting to the network…",
+    ),
+    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
+      "If this lasts more than a minute, check in ZeroTier Central that this node is authorized",
+    ),
+    "networkZtWaitingIp": m38,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("Neutral"),
     "noData": MessageLookupByLibrary.simpleMessage("No data"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("No HotKey"),
@@ -655,8 +794,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "No profile, Please add a profile",
     ),
-    "nullTip": m19,
-    "numberTip": m20,
+    "nullTip": m39,
+    "numberTip": m40,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -679,10 +818,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "overrideDns": MessageLookupByLibrary.simpleMessage("Override Dns"),
     "overrideDnsDesc": MessageLookupByLibrary.simpleMessage(
       "Turning it on will override the DNS options in the profile",
-    ),
-    "dnsGuard": MessageLookupByLibrary.simpleMessage("DNS Guard"),
-    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
-      "Resolve only known-foreign domains overseas, everything else domestically (overrides the profile DNS when on)",
     ),
     "overrideMode": MessageLookupByLibrary.simpleMessage("Override mode"),
     "overrideScript": MessageLookupByLibrary.simpleMessage("Override script"),
@@ -709,7 +844,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Please enter a different port",
     ),
-    "portTip": m21,
+    "portTip": m41,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Prioritize the use of DOH\'s http/3",
     ),
@@ -966,7 +1101,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Search"),
     "seconds": MessageLookupByLibrary.simpleMessage("Seconds"),
-    "secondsCount": m22,
+    "secondsCount": m42,
     "selectAll": MessageLookupByLibrary.simpleMessage("Select all"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("Select proxies"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage(
@@ -982,7 +1117,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please select sub rule",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m23,
+    "selectedCountTitle": m43,
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "show": MessageLookupByLibrary.simpleMessage("Show"),
     "shrink": MessageLookupByLibrary.simpleMessage("Shrink"),
@@ -1010,6 +1145,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "start": MessageLookupByLibrary.simpleMessage("Start"),
     "startVpn": MessageLookupByLibrary.simpleMessage("Starting VPN..."),
+    "startupRestore": MessageLookupByLibrary.simpleMessage(
+      "Restore VPN on app launch",
+    ),
+    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage(
+      "Turn the VPN back on when you open the app if it was running last time. Boot start is controlled by the system \"Always-on VPN\" setting.",
+    ),
     "status": MessageLookupByLibrary.simpleMessage("Status"),
     "statusDesc": MessageLookupByLibrary.simpleMessage(
       "System DNS will be used when turned off",
@@ -1078,11 +1219,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "unnamed": MessageLookupByLibrary.simpleMessage("Unnamed"),
     "update": MessageLookupByLibrary.simpleMessage("Update"),
     "upload": MessageLookupByLibrary.simpleMessage("Upload"),
+    "uploadFailed": MessageLookupByLibrary.simpleMessage("Upload failed"),
+    "uploadLogs": MessageLookupByLibrary.simpleMessage("Upload logs"),
+    "uploadSuccess": MessageLookupByLibrary.simpleMessage("Logs uploaded"),
+    "uploadingLogs": MessageLookupByLibrary.simpleMessage("Uploading logs…"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Obtain profile through URL",
     ),
-    "urlTip": m24,
+    "urlTip": m44,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
@@ -1102,98 +1247,34 @@ class MessageLookup extends MessageLookupByLibrary {
       "WebDAV configuration",
     ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),
-    "yearsAgo": m25,
+    "yearsAgo": m45,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
-    "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier log"),
-    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage("Diagnostic file is always recorded (~1-2 MB/day); the switch only affects this list."),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("Disabled"),
-    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage("ZeroTier is not configured"),
+    "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier log"),
+    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage(
+      "Diagnostic file is always recorded (~1-2 MB/day); the switch only affects this list.",
+    ),
+    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage(
+      "ZeroTier is not configured",
+    ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "zeroTierRoutesCount": m26,
+    "zeroTierRoutesCount": m46,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("Running"),
-    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage("Engine running, waiting for IP"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("Starting"),
-    "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage("Engine starting"),
-    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("Stopping"),
-    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage("Engine stopping"),
+    "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage(
+      "Engine starting",
+    ),
     "zeroTierStopped": MessageLookupByLibrary.simpleMessage("Stopped"),
-    "zeroTierStoppedDetail": MessageLookupByLibrary.simpleMessage("Engine stopped"),
-    "clearLogs": MessageLookupByLibrary.simpleMessage("Clear logs"),
+    "zeroTierStoppedDetail": MessageLookupByLibrary.simpleMessage(
+      "Engine stopped",
+    ),
+    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("Stopping"),
+    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage(
+      "Engine stopping",
+    ),
+    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage(
+      "Engine running, waiting for IP",
+    ),
     "zh_CN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
-    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage("Static prototype - demo data, layout and state semantics only"),
-    "networkRetest": MessageLookupByLibrary.simpleMessage("Re-test"),
-    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage("Debug: switch prototype state"),
-    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN service"),
-    "networkServiceOff": MessageLookupByLibrary.simpleMessage("Not running - starts your saved exits when enabled"),
-    "networkExits": MessageLookupByLibrary.simpleMessage("Exits"),
-    "networkProxy": MessageLookupByLibrary.simpleMessage("Proxy"),
-    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage("Virtual network"),
-    "networkStopped": MessageLookupByLibrary.simpleMessage("Stopped"),
-    "networkStartFailed": MessageLookupByLibrary.simpleMessage("Start failed"),
-    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("Disabled"),
-    "networkStarting": MessageLookupByLibrary.simpleMessage("Starting"),
-    "networkRunning": MessageLookupByLibrary.simpleMessage("Running"),
-    "networkLinkDown": MessageLookupByLibrary.simpleMessage("Link down"),
-    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage("Waiting for config"),
-    "networkDirect": MessageLookupByLibrary.simpleMessage("Direct"),
-    "networkRelay": MessageLookupByLibrary.simpleMessage("Relay"),
-    "networkNoPeers": MessageLookupByLibrary.simpleMessage("No peers"),
-    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage("Requires core lifecycle rework"),
-    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage("VPN not running"),
-    "networkIntentKept": MessageLookupByLibrary.simpleMessage("Preference kept, applied when VPN starts"),
-    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage("Static prototype: not wired yet"),
-    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage("No probe targets yet."),
-    "networkProbeHint": MessageLookupByLibrary.simpleMessage("Add an address to see whether it is reachable from this device."),
-    "networkAddProbe": MessageLookupByLibrary.simpleMessage("Add probe target"),
-    "networkNotChecked": MessageLookupByLibrary.simpleMessage("Not checked"),
-    "networkProbeOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("Timeout"),
-    "networkPeers": MessageLookupByLibrary.simpleMessage("Peers"),
-    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage("No peers (ZeroTier peers are lazy; an idle network has no entries)"),
-    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("Diagnostics"),
-    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage("Managed routes"),
-    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP port"),
-    "networkSocketGen": MessageLookupByLibrary.simpleMessage("Socket gen"),
-    "networkSelfHeal": MessageLookupByLibrary.simpleMessage("Self-heal"),
-    "networkLastError": MessageLookupByLibrary.simpleMessage("Last error"),
-    "networkServiceConnected": m27,
-    "networkPeersSummary": m28,
-    "networkReasonVpnOff": m29,
-    "networkCheckedAgo": m30,
-    "networkProbeRate": m31,
-    "networkProbeAgoSeconds": m44,
-    "networkRouteCount": m32,
-    "networkProbes": MessageLookupByLibrary.simpleMessage("Probes"),
-    "networkLiveData": MessageLookupByLibrary.simpleMessage("Live data"),
-    "networkMixedPort": m33,
-    "networkZtWaitingIp": m34,
-    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage("If this lasts more than a minute, check in ZeroTier Central that this node is authorized"),
-    "networkZtStarting": MessageLookupByLibrary.simpleMessage("Connecting to the network…"),
-    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage("Disabled in settings · private hosts unreachable"),
-    "networkZtLinkStalled": m35,
-    "networkZtRebuilding": m36,
-    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage("Self-heal attempts exhausted — turn the VPN off and on again"),
-    "networkPeersSummaryUnknown": m37,
-    "networkPeersTruncated": m38,
-    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage("IP addresses only (no DNS lookup)"),
-    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage("Port must be 1-65535"),
-    "networkPeerStale": m39,
-    "networkAppVersion": MessageLookupByLibrary.simpleMessage("App version"),
-    "networkObservationGapValue": m40,
-    "networkRecoveryState": MessageLookupByLibrary.simpleMessage("Link recovery"),
-    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage("Verifying recovery"),
-    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage("Inbound data observed"),
-    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage("Active check failed"),
-    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage("Not enough evidence yet"),
-    "networkObservationGap": MessageLookupByLibrary.simpleMessage("Observation gap"),
-    "startupRestore": MessageLookupByLibrary.simpleMessage("Restore VPN on app launch"),
-    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage("Turn the VPN back on when you open the app if it was running last time. Boot start is controlled by the system \"Always-on VPN\" setting."),
-    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage("Enable at least one exit before turning on the VPN"),
-    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage("Takes effect after the VPN restarts"),
-    "networkPeersDevices": m41,
-    "networkPeerPaths": m42,
-    "networkZtRates": m43,
-    "networkProbeTimedOutFor": m45,
-    "networkProbeLastOutage": m46,
   };
 }

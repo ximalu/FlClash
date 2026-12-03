@@ -59,59 +59,61 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m18(count) => "${count}ヶ月前";
 
-  static String m19(label) => "まだ${label}はありません";
+  static String m19(a) => "${a} 秒前";
 
-  static String m20(label) => "${label}は数字でなければなりません";
+  static String m20(a) => "混合ポート ${a}";
 
-  static String m21(label) => "${label} は 1024 から 49151 の間でなければなりません";
+  static String m21(a) => "${a} 分（基準をリセット）";
 
-  static String m22(count) => "${count} 秒";
+  static String m22(a) => "${a} 本のパス";
 
-  static String m23(count) => "${count} 項目が選択されています";
+  static String m23(a) => "最終受信 ${a} 分前";
 
-  static String m24(label) => "${label}はURLである必要があります";
+  static String m24(a) => "${a} 台のデバイスピア";
 
-  static String m25(count) => "${count}年前";
+  static String m25(a, b, c) => "${a} 個のデバイスピア · ${b} 直接 · ${c} リレー";
 
-  static String m26(count) => "${count} 件のルート";
+  static String m26(a) => "${a} 個のデバイスピア · 接続方式は不明";
 
-  static String m27(a) => "接続済み - ${a} 個の出口が有効";
+  static String m27(a) => "${a}+ のデバイスピア";
 
-  static String m28(a, b, c) => "ピア ${a} - 直結 ${b} - リレー ${c}";
+  static String m28(a) => "${a} 秒前に検査";
 
-  static String m29(a) => "${a} - VPN 停止中";
+  static String m29(a) => "前回のタイムアウトは ${a} 秒";
 
-  static String m30(a) => "${a} 秒前";
+  static String m30(a, b) => "TCP 成功 ${a}/${b}";
 
-  static String m31(a, b) => "TCP 成功 ${a}/${b}";
+  static String m31(a) => "${a} 秒タイムアウト中";
 
-  static String m32(a) => "${a} 件のルート";
+  static String m32(a) => "${a} - VPN 停止中";
 
-  static String m33(a) => "混合ポート ${a}";
+  static String m33(a) => "${a} 件のルート";
 
-  static String m34(a) => "ネットワーク ${a}… に参加済み、IP は未割当";
+  static String m34(a) => "接続済み - ${a} 個の出口が有効";
 
   static String m35(a, b) => "${a} 秒間受信なし（その間に ${b} パケット送信）";
 
-  static String m36(a, b) => "socket を自動再構築中…（${a}/${b} 回目）";
+  static String m36(a, b) => "受信 ${a} · 送信 ${b}";
 
-  static String m37(a) => "${a} 個のデバイスピア · 接続方式は不明";
+  static String m37(a, b) => "socket を自動再構築中…（${a}/${b} 回目）";
 
-  static String m38(a) => "${a}+ のデバイスピア";
+  static String m38(a) => "ネットワーク ${a}… に参加済み、IP は未割当";
 
-  static String m39(a) => "最終受信 ${a} 分前";
+  static String m39(label) => "まだ${label}はありません";
 
-  static String m40(a) => "${a} 分（基準をリセット）";
+  static String m40(label) => "${label}は数字でなければなりません";
 
-  static String m41(a) => "${a} 台のデバイスピア";
+  static String m41(label) => "${label} は 1024 から 49151 の間でなければなりません";
 
-  static String m42(a) => "${a} 本のパス";
+  static String m42(count) => "${count} 秒";
 
-  static String m43(a, b) => "受信 ${a} · 送信 ${b}";
-  static String m44(a) => "${a} 秒前に確認";
+  static String m43(count) => "${count} 項目が選択されています";
 
-  static String m45(a) => "${a} 秒タイムアウト中";
-  static String m46(a) => "前回のタイムアウトは ${a} 秒";
+  static String m44(label) => "${label}はURLである必要があります";
+
+  static String m45(count) => "${count}年前";
+
+  static String m46(count) => "${count} 件のルート";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -208,6 +210,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "checkUpdate": MessageLookupByLibrary.simpleMessage("更新を確認"),
     "checkUpdateError": MessageLookupByLibrary.simpleMessage("アプリは最新版です"),
     "clearData": MessageLookupByLibrary.simpleMessage("データを消去"),
+    "clearLogs": MessageLookupByLibrary.simpleMessage("ログをクリア"),
     "clipboardExport": MessageLookupByLibrary.simpleMessage("クリップボードにエクスポート"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("クリップボードからインポート"),
     "color": MessageLookupByLibrary.simpleMessage("カラー"),
@@ -307,6 +310,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "disconnected": MessageLookupByLibrary.simpleMessage("切断済み"),
     "discoverNewVersion": MessageLookupByLibrary.simpleMessage("新バージョンを発見"),
     "dnsDesc": MessageLookupByLibrary.simpleMessage("DNS関連設定の更新"),
+    "dnsGuard": MessageLookupByLibrary.simpleMessage("DNSガード"),
+    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
+      "既知の海外ドメインのみ海外で解決し、それ以外は国内で解決します（オンでプロファイルのDNSを上書き）（オフでプロファイルをそのまま尊重）",
+    ),
     "dnsHijacking": MessageLookupByLibrary.simpleMessage("DNSハイジャッキング"),
     "dnsMode": MessageLookupByLibrary.simpleMessage("DNSモード"),
     "doYouWantToPass": MessageLookupByLibrary.simpleMessage("通過させますか？"),
@@ -501,13 +508,123 @@ class MessageLookup extends MessageLookupByLibrary {
       "対応するネームサーバーポリシーを指定",
     ),
     "network": MessageLookupByLibrary.simpleMessage("ネットワーク"),
+    "networkAddProbe": MessageLookupByLibrary.simpleMessage("計測対象を追加"),
+    "networkAppVersion": MessageLookupByLibrary.simpleMessage("アプリ版"),
+    "networkCheckedAgo": m19,
     "networkDesc": MessageLookupByLibrary.simpleMessage("ネットワーク関連設定の変更"),
     "networkDetection": MessageLookupByLibrary.simpleMessage("ネットワーク検出"),
+    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("診断詳細"),
+    "networkDirect": MessageLookupByLibrary.simpleMessage("直結"),
     "networkException": MessageLookupByLibrary.simpleMessage(
       "ネットワーク例外、接続を確認してもう一度お試しください",
     ),
+    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage(
+      "VPN の再起動後に反映されます",
+    ),
+    "networkExits": MessageLookupByLibrary.simpleMessage("出口"),
+    "networkIntentKept": MessageLookupByLibrary.simpleMessage(
+      "設定は保持され、VPN 起動時に適用されます",
+    ),
+    "networkLastError": MessageLookupByLibrary.simpleMessage("直近のエラー"),
+    "networkLinkDown": MessageLookupByLibrary.simpleMessage("接続異常"),
+    "networkLiveData": MessageLookupByLibrary.simpleMessage("実際のデータ"),
+    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage("管理ルート"),
+    "networkMixedPort": m20,
+    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage(
+      "VPN をオンにする前に、少なくとも 1 つの出口を有効にしてください",
+    ),
+    "networkNoPeers": MessageLookupByLibrary.simpleMessage("ピアなし"),
+    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage(
+      "計測対象がまだありません。",
+    ),
+    "networkNotChecked": MessageLookupByLibrary.simpleMessage("未計測"),
+    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("無効"),
+    "networkObservationGap": MessageLookupByLibrary.simpleMessage("観測中断"),
+    "networkObservationGapValue": m21,
+    "networkPeerPaths": m22,
+    "networkPeerStale": m23,
+    "networkPeers": MessageLookupByLibrary.simpleMessage("ピア"),
+    "networkPeersDevices": m24,
+    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage(
+      "ピアなし（ZeroTier のピアは必要時に確立されます）",
+    ),
+    "networkPeersSummary": m25,
+    "networkPeersSummaryUnknown": m26,
+    "networkPeersTruncated": m27,
+    "networkProbeAgoSeconds": m28,
+    "networkProbeHint": MessageLookupByLibrary.simpleMessage(
+      "アドレスを追加すると、この端末から到達できるかを表示します。",
+    ),
+    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage(
+      "ポートは 1〜65535 の範囲で指定してください",
+    ),
+    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage(
+      "IP アドレスのみ（DNS 解決なし）",
+    ),
+    "networkProbeLastOutage": m29,
+    "networkProbeOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "networkProbeRate": m30,
+    "networkProbeTimedOutFor": m31,
+    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
+    "networkProbes": MessageLookupByLibrary.simpleMessage("計測"),
+    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage(
+      "静的な原型: 未接続",
+    ),
+    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage(
+      "静的なプロトタイプ - データはサンプルです",
+    ),
+    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage(
+      "デバッグ: 状態切替",
+    ),
+    "networkProxy": MessageLookupByLibrary.simpleMessage("プロキシ"),
+    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage(
+      "コアのライフサイクル改造が必要",
+    ),
+    "networkReasonVpnOff": m32,
+    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage("能動検証は失敗"),
+    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage("証拠不足"),
+    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage("回復を検証中"),
+    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage(
+      "受信データを確認",
+    ),
+    "networkRecoveryState": MessageLookupByLibrary.simpleMessage("リンク回復"),
+    "networkRelay": MessageLookupByLibrary.simpleMessage("リレー"),
+    "networkRetest": MessageLookupByLibrary.simpleMessage("再計測"),
+    "networkRouteCount": m33,
+    "networkRunning": MessageLookupByLibrary.simpleMessage("稼働中"),
+    "networkSelfHeal": MessageLookupByLibrary.simpleMessage("自己修復"),
+    "networkServiceConnected": m34,
+    "networkServiceOff": MessageLookupByLibrary.simpleMessage(
+      "停止中 - 有効にすると保存された出口を起動します",
+    ),
+    "networkSocketGen": MessageLookupByLibrary.simpleMessage("ソケット世代"),
     "networkSpeed": MessageLookupByLibrary.simpleMessage("ネットワーク速度"),
+    "networkStartFailed": MessageLookupByLibrary.simpleMessage("起動失敗"),
+    "networkStarting": MessageLookupByLibrary.simpleMessage("起動中"),
+    "networkStopped": MessageLookupByLibrary.simpleMessage("停止"),
     "networkType": MessageLookupByLibrary.simpleMessage("ネットワーク種別"),
+    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP ポート"),
+    "networkUnreachable": MessageLookupByLibrary.simpleMessage(
+      "ネットワークに接続できないかタイムアウトしました",
+    ),
+    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage("仮想ネットワーク"),
+    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage("VPN 停止中"),
+    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN サービス"),
+    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage("設定待ち"),
+    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage(
+      "設定で無効 · プライベート機器にアクセス不可",
+    ),
+    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
+      "自動修復の上限に達しました。VPN をオフ/オンし直してください",
+    ),
+    "networkZtLinkStalled": m35,
+    "networkZtRates": m36,
+    "networkZtRebuilding": m37,
+    "networkZtStarting": MessageLookupByLibrary.simpleMessage("ネットワークに接続中…"),
+    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
+      "1 分以上続く場合は、ZeroTier Central でこのノードが承認済みか確認してください",
+    ),
+    "networkZtWaitingIp": m38,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("ニュートラル"),
     "noData": MessageLookupByLibrary.simpleMessage("データなし"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("ホットキーなし"),
@@ -525,8 +642,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "プロファイルがありません。追加してください",
     ),
-    "nullTip": m19,
-    "numberTip": m20,
+    "nullTip": m39,
+    "numberTip": m40,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -545,10 +662,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "overrideDns": MessageLookupByLibrary.simpleMessage("DNS上書き"),
     "overrideDnsDesc": MessageLookupByLibrary.simpleMessage(
       "有効化するとプロファイルのDNS設定を上書き",
-    ),
-    "dnsGuard": MessageLookupByLibrary.simpleMessage("DNSガード"),
-    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
-      "既知の海外ドメインのみ海外で解決し、それ以外は国内で解決します（オンでプロファイルのDNSを上書き）",
     ),
     "overrideMode": MessageLookupByLibrary.simpleMessage("上書きモード"),
     "overrideScript": MessageLookupByLibrary.simpleMessage("上書きスクリプト"),
@@ -573,7 +686,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("ポート"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("別のポートを入力してください"),
-    "portTip": m21,
+    "portTip": m41,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("DOHのHTTP/3を優先使用"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("Prerequisites"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("キーボードを押してください"),
@@ -792,7 +905,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("検索"),
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
-    "secondsCount": m22,
+    "secondsCount": m42,
     "selectAll": MessageLookupByLibrary.simpleMessage("すべて選択"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("プロキシを選択"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage(
@@ -804,7 +917,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "selectSubRule": MessageLookupByLibrary.simpleMessage("サブルールを選択してください"),
     "selected": MessageLookupByLibrary.simpleMessage("選択済み"),
-    "selectedCountTitle": m23,
+    "selectedCountTitle": m43,
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
     "show": MessageLookupByLibrary.simpleMessage("表示"),
     "shrink": MessageLookupByLibrary.simpleMessage("縮小"),
@@ -830,6 +943,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "start": MessageLookupByLibrary.simpleMessage("開始"),
     "startVpn": MessageLookupByLibrary.simpleMessage("VPNを開始中..."),
+    "startupRestore": MessageLookupByLibrary.simpleMessage("起動時に前回の状態を復元"),
+    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage(
+      "前回 VPN がオンの場合、アプリ起動時に自動でオンにします。起動時の自動接続はシステムの「常時接続 VPN」で制御されます。",
+    ),
     "status": MessageLookupByLibrary.simpleMessage("ステータス"),
     "statusDesc": MessageLookupByLibrary.simpleMessage("無効時はシステムDNSを使用"),
     "stop": MessageLookupByLibrary.simpleMessage("停止"),
@@ -884,9 +1001,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "unnamed": MessageLookupByLibrary.simpleMessage("無題"),
     "update": MessageLookupByLibrary.simpleMessage("更新"),
     "upload": MessageLookupByLibrary.simpleMessage("アップロード"),
+    "uploadFailed": MessageLookupByLibrary.simpleMessage("アップロードに失敗しました"),
+    "uploadLogs": MessageLookupByLibrary.simpleMessage("ログをアップロード"),
+    "uploadSuccess": MessageLookupByLibrary.simpleMessage("ログをアップロードしました"),
+    "uploadingLogs": MessageLookupByLibrary.simpleMessage("ログをアップロード中…"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("URL経由でプロファイルを取得"),
-    "urlTip": m24,
+    "urlTip": m44,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),
     "userAgent": MessageLookupByLibrary.simpleMessage("ユーザーエージェント"),
@@ -902,98 +1023,26 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnTip": MessageLookupByLibrary.simpleMessage("変更はVPN再起動後に有効"),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage("WebDAV設定"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),
-    "yearsAgo": m25,
+    "yearsAgo": m45,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
-    "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier ログ"),
-    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage("診断ファイルは常に記録されます（約 1〜2 MB/日）。このスイッチは一覧の表示のみを制御します。"),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("無効"),
-    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage("ZeroTier が設定されていません"),
+    "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier ログ"),
+    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage(
+      "診断ファイルは常に記録されます（約 1〜2 MB/日）。このスイッチは一覧の表示のみを制御します。",
+    ),
+    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage(
+      "ZeroTier が設定されていません",
+    ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("正常"),
-    "zeroTierRoutesCount": m26,
+    "zeroTierRoutesCount": m46,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("実行中"),
-    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage("エンジン実行中、IP 待ち"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("起動中"),
     "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage("エンジン起動中"),
-    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("停止中"),
-    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage("エンジン停止中"),
     "zeroTierStopped": MessageLookupByLibrary.simpleMessage("停止済み"),
     "zeroTierStoppedDetail": MessageLookupByLibrary.simpleMessage("エンジン停止済み"),
-    "clearLogs": MessageLookupByLibrary.simpleMessage("ログをクリア"),
+    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("停止中"),
+    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage("エンジン停止中"),
+    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage("エンジン実行中、IP 待ち"),
     "zh_CN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
-    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage("静的なプロトタイプ - データはサンプルです"),
-    "networkRetest": MessageLookupByLibrary.simpleMessage("再計測"),
-    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage("デバッグ: 状態切替"),
-    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN サービス"),
-    "networkServiceOff": MessageLookupByLibrary.simpleMessage("停止中 - 有効にすると保存された出口を起動します"),
-    "networkExits": MessageLookupByLibrary.simpleMessage("出口"),
-    "networkProxy": MessageLookupByLibrary.simpleMessage("プロキシ"),
-    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage("仮想ネットワーク"),
-    "networkStopped": MessageLookupByLibrary.simpleMessage("停止"),
-    "networkStartFailed": MessageLookupByLibrary.simpleMessage("起動失敗"),
-    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("無効"),
-    "networkStarting": MessageLookupByLibrary.simpleMessage("起動中"),
-    "networkRunning": MessageLookupByLibrary.simpleMessage("稼働中"),
-    "networkLinkDown": MessageLookupByLibrary.simpleMessage("接続異常"),
-    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage("設定待ち"),
-    "networkDirect": MessageLookupByLibrary.simpleMessage("直結"),
-    "networkRelay": MessageLookupByLibrary.simpleMessage("リレー"),
-    "networkNoPeers": MessageLookupByLibrary.simpleMessage("ピアなし"),
-    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage("コアのライフサイクル改造が必要"),
-    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage("VPN 停止中"),
-    "networkIntentKept": MessageLookupByLibrary.simpleMessage("設定は保持され、VPN 起動時に適用されます"),
-    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage("静的な原型: 未接続"),
-    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage("計測対象がまだありません。"),
-    "networkProbeHint": MessageLookupByLibrary.simpleMessage("アドレスを追加すると、この端末から到達できるかを表示します。"),
-    "networkAddProbe": MessageLookupByLibrary.simpleMessage("計測対象を追加"),
-    "networkNotChecked": MessageLookupByLibrary.simpleMessage("未計測"),
-    "networkProbeOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
-    "networkPeers": MessageLookupByLibrary.simpleMessage("ピア"),
-    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage("ピアなし（ZeroTier のピアは必要時に確立されます）"),
-    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("診断詳細"),
-    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage("管理ルート"),
-    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP ポート"),
-    "networkSocketGen": MessageLookupByLibrary.simpleMessage("ソケット世代"),
-    "networkSelfHeal": MessageLookupByLibrary.simpleMessage("自己修復"),
-    "networkLastError": MessageLookupByLibrary.simpleMessage("直近のエラー"),
-    "networkServiceConnected": m27,
-    "networkPeersSummary": m28,
-    "networkReasonVpnOff": m29,
-    "networkCheckedAgo": m30,
-    "networkProbeRate": m31,
-    "networkProbeAgoSeconds": m44,
-    "networkRouteCount": m32,
-    "networkProbes": MessageLookupByLibrary.simpleMessage("計測"),
-    "networkLiveData": MessageLookupByLibrary.simpleMessage("実際のデータ"),
-    "networkMixedPort": m33,
-    "networkZtWaitingIp": m34,
-    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage("1 分以上続く場合は、ZeroTier Central でこのノードが承認済みか確認してください"),
-    "networkZtStarting": MessageLookupByLibrary.simpleMessage("ネットワークに接続中…"),
-    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage("設定で無効 · プライベート機器にアクセス不可"),
-    "networkZtLinkStalled": m35,
-    "networkZtRebuilding": m36,
-    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage("自動修復の上限に達しました。VPN をオフ/オンし直してください"),
-    "networkPeersSummaryUnknown": m37,
-    "networkPeersTruncated": m38,
-    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage("IP アドレスのみ（DNS 解決なし）"),
-    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage("ポートは 1〜65535 の範囲で指定してください"),
-    "networkPeerStale": m39,
-    "networkAppVersion": MessageLookupByLibrary.simpleMessage("アプリ版"),
-    "networkObservationGapValue": m40,
-    "networkRecoveryState": MessageLookupByLibrary.simpleMessage("リンク回復"),
-    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage("回復を検証中"),
-    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage("受信データを確認"),
-    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage("能動検証は失敗"),
-    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage("証拠不足"),
-    "networkObservationGap": MessageLookupByLibrary.simpleMessage("観測中断"),
-    "startupRestore": MessageLookupByLibrary.simpleMessage("起動時に前回の状態を復元"),
-    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage("前回 VPN がオンの場合、アプリ起動時に自動でオンにします。起動時の自動接続はシステムの「常時接続 VPN」で制御されます。"),
-    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage("VPN をオンにする前に、少なくとも 1 つの出口を有効にしてください"),
-    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage("VPN の再起動後に反映されます"),
-    "networkPeersDevices": m41,
-    "networkPeerPaths": m42,
-    "networkZtRates": m43,
-    "networkProbeTimedOutFor": m45,
-    "networkProbeLastOutage": m46,
   };
 }

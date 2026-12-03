@@ -646,5 +646,10 @@
   "networkExitTakesEffectLater": "Takes effect after the VPN restarts",
   "networkPeersDevices": "{a} device peers",
   "networkPeerPaths": "{a} paths",
-  "networkZtRates": "RX {a} · TX {b}"
+  "networkZtRates": "RX {a} · TX {b}",
+  "uploadLogs": "Upload logs",
+  "uploadingLogs": "Uploading logs…",
+  "uploadSuccess": "Logs uploaded",
+  "networkUnreachable": "Network unreachable or timed out",
+  "uploadFailed": "Upload failed"
 }

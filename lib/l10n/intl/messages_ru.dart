@@ -65,60 +65,65 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m18(count) =>
       "${Intl.plural(count, one: '${count} месяц назад', few: '${count} месяца назад', many: '${count} месяцев назад', other: '${count} месяца назад')}";
 
-  static String m19(label) => "${label} пока отсутствуют";
+  static String m19(a) => "${a} с назад";
 
-  static String m20(label) => "${label} должно быть числом";
+  static String m20(a) => "смешанный порт ${a}";
 
-  static String m21(label) => "${label} должен быть числом от 1024 до 49151";
+  static String m21(a) => "${a} мин (база сброшена)";
 
-  static String m22(count) => "${count} секунд";
+  static String m22(a) => "Путей: ${a}";
 
-  static String m23(count) => "Выбрано ${count} элементов";
+  static String m23(a) => "последний пакет ${a} мин назад";
 
-  static String m24(label) => "${label} должен быть URL";
+  static String m24(a) => "Пиров-устройств: ${a}";
 
-  static String m25(count) =>
+  static String m25(a, b, c) =>
+      "Устройств-пиров: ${a} · прямо ${b} · релей ${c}";
+
+  static String m26(a) => "Устройств-пиров: ${a} · тип соединения неизвестен";
+
+  static String m27(a) => "Пиров-устройств: ${a}+";
+
+  static String m28(a) => "Проверено ${a} с назад";
+
+  static String m29(a) => "Прошлый таймаут ${a} с";
+
+  static String m30(a, b) => "TCP успешно ${a}/${b}";
+
+  static String m31(a) => "Таймаут ${a} с";
+
+  static String m32(a) => "${a} - VPN не запущен";
+
+  static String m33(a) => "Маршрутов: ${a}";
+
+  static String m34(a) => "Подключено - выходов активно: ${a}";
+
+  static String m35(a, b) =>
+      "нет входящих ${a} с (за это время отправлено ${b} пакетов)";
+
+  static String m36(a, b) => "Приём ${a} · Отправка ${b}";
+
+  static String m37(a, b) =>
+      "Автоматическое пересоздание socket… (попытка ${a}/${b})";
+
+  static String m38(a) => "Сеть ${a}… подключена, IP ещё не выдан";
+
+  static String m39(label) => "${label} пока отсутствуют";
+
+  static String m40(label) => "${label} должно быть числом";
+
+  static String m41(label) => "${label} должен быть числом от 1024 до 49151";
+
+  static String m42(count) => "${count} секунд";
+
+  static String m43(count) => "Выбрано ${count} элементов";
+
+  static String m44(label) => "${label} должен быть URL";
+
+  static String m45(count) =>
       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
 
-  static String m26(count) => "маршрутов: ${count}";
-
-  static String m27(a) => "Подключено - выходов активно: ${a}";
-
-  static String m28(a, b, c) => "Пиров: ${a} - напрямую: ${b} - через ретранслятор: ${c}";
-
-  static String m29(a) => "${a} - VPN не запущен";
-
-  static String m30(a) => "${a} с назад";
-
-  static String m31(a, b) => "TCP успешно ${a}/${b}";
-
-  static String m32(a) => "Маршрутов: ${a}";
-
-  static String m33(a) => "смешанный порт ${a}";
-
-  static String m34(a) => "Сеть ${a}… подключена, IP ещё не выдан";
-
-  static String m35(a, b) => "нет входящих ${a} с (за это время отправлено ${b} пакетов)";
-
-  static String m36(a, b) => "Автоматическое пересоздание socket… (попытка ${a}/${b})";
-
-  static String m37(a) => "Устройств-пиров: ${a} · тип соединения неизвестен";
-
-  static String m38(a) => "Пиров-устройств: ${a}+";
-
-  static String m39(a) => "последний пакет ${a} мин назад";
-
-  static String m40(a) => "${a} мин (база сброшена)";
-
-  static String m41(a) => "Пиров-устройств: ${a}";
-
-  static String m42(a) => "Путей: ${a}";
-
-  static String m43(a, b) => "Приём ${a} · Отправка ${b}";
-  static String m44(a) => "Проверено ${a} с назад";
-
-  static String m45(a) => "Таймаут ${a} с";
-  static String m46(a) => "Прошлый таймаут ${a} с";
+  static String m46(count) => "маршрутов: ${count}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -265,6 +270,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Текущее приложение уже является последней версией",
     ),
     "clearData": MessageLookupByLibrary.simpleMessage("Очистить данные"),
+    "clearLogs": MessageLookupByLibrary.simpleMessage("Очистить журнал"),
     "clipboardExport": MessageLookupByLibrary.simpleMessage(
       "Экспорт в буфер обмена",
     ),
@@ -387,6 +393,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "dnsDesc": MessageLookupByLibrary.simpleMessage(
       "Обновление настроек, связанных с DNS",
+    ),
+    "dnsGuard": MessageLookupByLibrary.simpleMessage("Защита DNS"),
+    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
+      "Только известные зарубежные домены разрешаются за рубежом, остальные — внутри страны (вкл. переопределяет DNS профиля) (выключите, чтобы уважать профиль как есть)",
     ),
     "dnsHijacking": MessageLookupByLibrary.simpleMessage("DNS-перехват"),
     "dnsMode": MessageLookupByLibrary.simpleMessage("Режим DNS"),
@@ -650,17 +660,157 @@ class MessageLookup extends MessageLookupByLibrary {
       "Указать соответствующую политику сервера имен",
     ),
     "network": MessageLookupByLibrary.simpleMessage("Сеть"),
+    "networkAddProbe": MessageLookupByLibrary.simpleMessage("Добавить цель"),
+    "networkAppVersion": MessageLookupByLibrary.simpleMessage(
+      "Версия приложения",
+    ),
+    "networkCheckedAgo": m19,
     "networkDesc": MessageLookupByLibrary.simpleMessage(
       "Изменение настроек, связанных с сетью",
     ),
     "networkDetection": MessageLookupByLibrary.simpleMessage(
       "Обнаружение сети",
     ),
+    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("Диагностика"),
+    "networkDirect": MessageLookupByLibrary.simpleMessage("Напрямую"),
     "networkException": MessageLookupByLibrary.simpleMessage(
       "Ошибка сети, проверьте соединение и попробуйте еще раз",
     ),
+    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage(
+      "Применится после перезапуска VPN",
+    ),
+    "networkExits": MessageLookupByLibrary.simpleMessage("Выходы"),
+    "networkIntentKept": MessageLookupByLibrary.simpleMessage(
+      "Настройка сохранена и применится при запуске VPN",
+    ),
+    "networkLastError": MessageLookupByLibrary.simpleMessage(
+      "Последняя ошибка",
+    ),
+    "networkLinkDown": MessageLookupByLibrary.simpleMessage("Канал потерян"),
+    "networkLiveData": MessageLookupByLibrary.simpleMessage("Реальные данные"),
+    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage(
+      "Управляемые маршруты",
+    ),
+    "networkMixedPort": m20,
+    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage(
+      "Сначала включите хотя бы один выход, потом VPN",
+    ),
+    "networkNoPeers": MessageLookupByLibrary.simpleMessage("Нет пиров"),
+    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage(
+      "Целей проверки пока нет.",
+    ),
+    "networkNotChecked": MessageLookupByLibrary.simpleMessage("Не проверено"),
+    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("Отключён"),
+    "networkObservationGap": MessageLookupByLibrary.simpleMessage(
+      "Перерыв в наблюдении",
+    ),
+    "networkObservationGapValue": m21,
+    "networkPeerPaths": m22,
+    "networkPeerStale": m23,
+    "networkPeers": MessageLookupByLibrary.simpleMessage("Пиры"),
+    "networkPeersDevices": m24,
+    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage(
+      "Нет пиров (пиры ZeroTier создаются по требованию)",
+    ),
+    "networkPeersSummary": m25,
+    "networkPeersSummaryUnknown": m26,
+    "networkPeersTruncated": m27,
+    "networkProbeAgoSeconds": m28,
+    "networkProbeHint": MessageLookupByLibrary.simpleMessage(
+      "Добавьте адрес, чтобы видеть доступность с этого устройства.",
+    ),
+    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage(
+      "Порт должен быть от 1 до 65535",
+    ),
+    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage(
+      "Только IP-адреса (без DNS)",
+    ),
+    "networkProbeLastOutage": m29,
+    "networkProbeOk": MessageLookupByLibrary.simpleMessage("OK"),
+    "networkProbeRate": m30,
+    "networkProbeTimedOutFor": m31,
+    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("Таймаут"),
+    "networkProbes": MessageLookupByLibrary.simpleMessage("Проверки"),
+    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage(
+      "Прототип: ещё не подключено",
+    ),
+    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage(
+      "Статичный прототип - демонстрационные данные",
+    ),
+    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage(
+      "Отладка: смена состояния",
+    ),
+    "networkProxy": MessageLookupByLibrary.simpleMessage("Прокси"),
+    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage(
+      "Нужна переработка жизненного цикла ядра",
+    ),
+    "networkReasonVpnOff": m32,
+    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage(
+      "Активная проверка не прошла",
+    ),
+    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage(
+      "Недостаточно доказательств",
+    ),
+    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage(
+      "Проверяем восстановление",
+    ),
+    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage(
+      "Входящие данные получены",
+    ),
+    "networkRecoveryState": MessageLookupByLibrary.simpleMessage(
+      "Восстановление канала",
+    ),
+    "networkRelay": MessageLookupByLibrary.simpleMessage("Ретрансляция"),
+    "networkRetest": MessageLookupByLibrary.simpleMessage("Проверить"),
+    "networkRouteCount": m33,
+    "networkRunning": MessageLookupByLibrary.simpleMessage("Работает"),
+    "networkSelfHeal": MessageLookupByLibrary.simpleMessage(
+      "Самовосстановление",
+    ),
+    "networkServiceConnected": m34,
+    "networkServiceOff": MessageLookupByLibrary.simpleMessage(
+      "Не запущен - при включении запускаются сохранённые выходы",
+    ),
+    "networkSocketGen": MessageLookupByLibrary.simpleMessage(
+      "Поколение сокета",
+    ),
     "networkSpeed": MessageLookupByLibrary.simpleMessage("Скорость сети"),
+    "networkStartFailed": MessageLookupByLibrary.simpleMessage(
+      "Ошибка запуска",
+    ),
+    "networkStarting": MessageLookupByLibrary.simpleMessage("Запуск"),
+    "networkStopped": MessageLookupByLibrary.simpleMessage("Остановлен"),
     "networkType": MessageLookupByLibrary.simpleMessage("Тип сети"),
+    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP-порт"),
+    "networkUnreachable": MessageLookupByLibrary.simpleMessage(
+      "Сеть недоступна или тайм-аут",
+    ),
+    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage(
+      "Виртуальная сеть",
+    ),
+    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage(
+      "VPN не запущен",
+    ),
+    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN-сервис"),
+    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage(
+      "Ожидание конфигурации",
+    ),
+    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage(
+      "Отключено в настройках · частные узлы недоступны",
+    ),
+    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
+      "Попытки самовосстановления исчерпаны — выключите и включите VPN",
+    ),
+    "networkZtLinkStalled": m35,
+    "networkZtRates": m36,
+    "networkZtRebuilding": m37,
+    "networkZtStarting": MessageLookupByLibrary.simpleMessage(
+      "Подключение к сети…",
+    ),
+    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
+      "Если это длится больше минуты, проверьте в ZeroTier Central, авторизован ли этот узел",
+    ),
+    "networkZtWaitingIp": m38,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("Нейтральные"),
     "noData": MessageLookupByLibrary.simpleMessage("Нет данных"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("Нет горячей клавиши"),
@@ -682,8 +832,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "Нет профиля, пожалуйста, добавьте профиль",
     ),
-    "nullTip": m19,
-    "numberTip": m20,
+    "nullTip": m39,
+    "numberTip": m40,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -708,10 +858,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "overrideDns": MessageLookupByLibrary.simpleMessage("Переопределить DNS"),
     "overrideDnsDesc": MessageLookupByLibrary.simpleMessage(
       "Включение переопределит настройки DNS в профиле",
-    ),
-    "dnsGuard": MessageLookupByLibrary.simpleMessage("Защита DNS"),
-    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
-      "Только известные зарубежные домены разрешаются за рубежом, остальные — внутри страны (вкл. переопределяет DNS профиля)",
     ),
     "overrideMode": MessageLookupByLibrary.simpleMessage(
       "Режим переопределения",
@@ -744,7 +890,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Введите другой порт",
     ),
-    "portTip": m21,
+    "portTip": m41,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Приоритетное использование HTTP/3 для DOH",
     ),
@@ -1013,7 +1159,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Поиск"),
     "seconds": MessageLookupByLibrary.simpleMessage("Секунд"),
-    "secondsCount": m22,
+    "secondsCount": m42,
     "selectAll": MessageLookupByLibrary.simpleMessage("Выбрать все"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("Выбрать прокси"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage(
@@ -1029,7 +1175,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Пожалуйста, выберите подправило",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Выбрано"),
-    "selectedCountTitle": m23,
+    "selectedCountTitle": m43,
     "settings": MessageLookupByLibrary.simpleMessage("Настройки"),
     "show": MessageLookupByLibrary.simpleMessage("Показать"),
     "shrink": MessageLookupByLibrary.simpleMessage("Сжать"),
@@ -1061,6 +1207,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "start": MessageLookupByLibrary.simpleMessage("Старт"),
     "startVpn": MessageLookupByLibrary.simpleMessage("Запуск VPN..."),
+    "startupRestore": MessageLookupByLibrary.simpleMessage(
+      "Восстанавливать VPN при запуске",
+    ),
+    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage(
+      "Включать VPN при открытии приложения, если он был включён в прошлый раз. Автозапуск при загрузке управляется системной настройкой «Постоянная VPN».",
+    ),
     "status": MessageLookupByLibrary.simpleMessage("Статус"),
     "statusDesc": MessageLookupByLibrary.simpleMessage(
       "Системный DNS будет использоваться при выключении",
@@ -1139,11 +1291,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "unnamed": MessageLookupByLibrary.simpleMessage("Без имени"),
     "update": MessageLookupByLibrary.simpleMessage("Обновить"),
     "upload": MessageLookupByLibrary.simpleMessage("Загрузка"),
+    "uploadFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось загрузить",
+    ),
+    "uploadLogs": MessageLookupByLibrary.simpleMessage("Загрузить журнал"),
+    "uploadSuccess": MessageLookupByLibrary.simpleMessage("Журнал загружен"),
+    "uploadingLogs": MessageLookupByLibrary.simpleMessage("Загрузка журнала…"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Получить профиль через URL",
     ),
-    "urlTip": m24,
+    "urlTip": m44,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",
@@ -1167,98 +1325,34 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage(
       "Режим белого списка",
     ),
-    "yearsAgo": m25,
+    "yearsAgo": m45,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
-    "zeroTierLog": MessageLookupByLibrary.simpleMessage("Журнал ZeroTier"),
-    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage("Диагностический файл записывается всегда (около 1–2 МБ/день); переключатель влияет только на этот список."),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("Отключено"),
-    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage("ZeroTier не настроен"),
+    "zeroTierLog": MessageLookupByLibrary.simpleMessage("Журнал ZeroTier"),
+    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage(
+      "Диагностический файл записывается всегда (около 1–2 МБ/день); переключатель влияет только на этот список.",
+    ),
+    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage(
+      "ZeroTier не настроен",
+    ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("ОК"),
-    "zeroTierRoutesCount": m26,
+    "zeroTierRoutesCount": m46,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("Работает"),
-    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage("Движок работает, ожидание IP"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("Запуск"),
-    "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage("Движок запускается"),
-    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("Остановка"),
-    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage("Движок останавливается"),
+    "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage(
+      "Движок запускается",
+    ),
     "zeroTierStopped": MessageLookupByLibrary.simpleMessage("Остановлен"),
-    "zeroTierStoppedDetail": MessageLookupByLibrary.simpleMessage("Движок остановлен"),
-    "clearLogs": MessageLookupByLibrary.simpleMessage("Очистить журнал"),
+    "zeroTierStoppedDetail": MessageLookupByLibrary.simpleMessage(
+      "Движок остановлен",
+    ),
+    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("Остановка"),
+    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage(
+      "Движок останавливается",
+    ),
+    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage(
+      "Движок работает, ожидание IP",
+    ),
     "zh_CN": MessageLookupByLibrary.simpleMessage("Упрощенный китайский"),
-    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage("Статичный прототип - демонстрационные данные"),
-    "networkRetest": MessageLookupByLibrary.simpleMessage("Проверить"),
-    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage("Отладка: смена состояния"),
-    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN-сервис"),
-    "networkServiceOff": MessageLookupByLibrary.simpleMessage("Не запущен - при включении запускаются сохранённые выходы"),
-    "networkExits": MessageLookupByLibrary.simpleMessage("Выходы"),
-    "networkProxy": MessageLookupByLibrary.simpleMessage("Прокси"),
-    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage("Виртуальная сеть"),
-    "networkStopped": MessageLookupByLibrary.simpleMessage("Остановлен"),
-    "networkStartFailed": MessageLookupByLibrary.simpleMessage("Ошибка запуска"),
-    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("Отключён"),
-    "networkStarting": MessageLookupByLibrary.simpleMessage("Запуск"),
-    "networkRunning": MessageLookupByLibrary.simpleMessage("Работает"),
-    "networkLinkDown": MessageLookupByLibrary.simpleMessage("Канал потерян"),
-    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage("Ожидание конфигурации"),
-    "networkDirect": MessageLookupByLibrary.simpleMessage("Напрямую"),
-    "networkRelay": MessageLookupByLibrary.simpleMessage("Ретрансляция"),
-    "networkNoPeers": MessageLookupByLibrary.simpleMessage("Нет пиров"),
-    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage("Нужна переработка жизненного цикла ядра"),
-    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage("VPN не запущен"),
-    "networkIntentKept": MessageLookupByLibrary.simpleMessage("Настройка сохранена и применится при запуске VPN"),
-    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage("Прототип: ещё не подключено"),
-    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage("Целей проверки пока нет."),
-    "networkProbeHint": MessageLookupByLibrary.simpleMessage("Добавьте адрес, чтобы видеть доступность с этого устройства."),
-    "networkAddProbe": MessageLookupByLibrary.simpleMessage("Добавить цель"),
-    "networkNotChecked": MessageLookupByLibrary.simpleMessage("Не проверено"),
-    "networkProbeOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("Таймаут"),
-    "networkPeers": MessageLookupByLibrary.simpleMessage("Пиры"),
-    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage("Нет пиров (пиры ZeroTier создаются по требованию)"),
-    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("Диагностика"),
-    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage("Управляемые маршруты"),
-    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP-порт"),
-    "networkSocketGen": MessageLookupByLibrary.simpleMessage("Поколение сокета"),
-    "networkSelfHeal": MessageLookupByLibrary.simpleMessage("Самовосстановление"),
-    "networkLastError": MessageLookupByLibrary.simpleMessage("Последняя ошибка"),
-    "networkServiceConnected": m27,
-    "networkPeersSummary": m28,
-    "networkReasonVpnOff": m29,
-    "networkCheckedAgo": m30,
-    "networkProbeRate": m31,
-    "networkProbeAgoSeconds": m44,
-    "networkRouteCount": m32,
-    "networkProbes": MessageLookupByLibrary.simpleMessage("Проверки"),
-    "networkLiveData": MessageLookupByLibrary.simpleMessage("Реальные данные"),
-    "networkMixedPort": m33,
-    "networkZtWaitingIp": m34,
-    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage("Если это длится больше минуты, проверьте в ZeroTier Central, авторизован ли этот узел"),
-    "networkZtStarting": MessageLookupByLibrary.simpleMessage("Подключение к сети…"),
-    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage("Отключено в настройках · частные узлы недоступны"),
-    "networkZtLinkStalled": m35,
-    "networkZtRebuilding": m36,
-    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage("Попытки самовосстановления исчерпаны — выключите и включите VPN"),
-    "networkPeersSummaryUnknown": m37,
-    "networkPeersTruncated": m38,
-    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage("Только IP-адреса (без DNS)"),
-    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage("Порт должен быть от 1 до 65535"),
-    "networkPeerStale": m39,
-    "networkAppVersion": MessageLookupByLibrary.simpleMessage("Версия приложения"),
-    "networkObservationGapValue": m40,
-    "networkRecoveryState": MessageLookupByLibrary.simpleMessage("Восстановление канала"),
-    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage("Проверяем восстановление"),
-    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage("Входящие данные получены"),
-    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage("Активная проверка не прошла"),
-    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage("Недостаточно доказательств"),
-    "networkObservationGap": MessageLookupByLibrary.simpleMessage("Перерыв в наблюдении"),
-    "startupRestore": MessageLookupByLibrary.simpleMessage("Восстанавливать VPN при запуске"),
-    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage("Включать VPN при открытии приложения, если он был включён в прошлый раз. Автозапуск при загрузке управляется системной настройкой «Постоянная VPN»."),
-    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage("Сначала включите хотя бы один выход, потом VPN"),
-    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage("Применится после перезапуска VPN"),
-    "networkPeersDevices": m41,
-    "networkPeerPaths": m42,
-    "networkZtRates": m43,
-    "networkProbeTimedOutFor": m45,
-    "networkProbeLastOutage": m46,
   };
 }

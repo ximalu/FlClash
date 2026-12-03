@@ -59,59 +59,61 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m18(count) => "${count} 个月前";
 
-  static String m19(label) => "暂无${label}";
+  static String m19(a) => "${a} 秒前检测";
 
-  static String m20(label) => "${label}必须为数字";
+  static String m20(a) => "混合端口 ${a}";
 
-  static String m21(label) => "${label} 必须在 1024 到 49151 之间";
+  static String m21(a) => "${a} 分钟（基线已复位）";
 
-  static String m22(count) => "${count} 秒";
+  static String m22(a) => "${a} 条路径";
 
-  static String m23(count) => "已选择 ${count} 项";
+  static String m23(a) => "${a} 分钟前有收包";
 
-  static String m24(label) => "${label}必须为URL";
+  static String m24(a) => "${a} 个设备对端";
 
-  static String m25(count) => "${count} 年前";
+  static String m25(a, b, c) => "${a} 个设备对端 · ${b} 直连 · ${c} 中继";
 
-  static String m26(count) => "${count} 条路由";
+  static String m26(a) => "${a} 个设备对端 · 连接方式未知";
 
-  static String m27(a) => "已连接 · ${a} 个出口启用";
+  static String m27(a) => "${a}+ 个设备对端";
 
-  static String m28(a, b, c) => "${a} 个设备对端 · ${b} 直连 · ${c} 中继";
+  static String m28(a) => "${a} 秒前检测";
 
-  static String m29(a) => "${a} · VPN 未运行";
+  static String m29(a) => "上一次超时维持 ${a} 秒";
 
-  static String m30(a) => "${a} 秒前检测";
+  static String m30(a, b) => "TCP 成功 ${a}/${b}";
 
-  static String m31(a, b) => "TCP 成功 ${a}/${b}";
+  static String m31(a) => "已超时 ${a} 秒";
 
-  static String m32(a) => "${a} 条";
+  static String m32(a) => "${a} · VPN 未运行";
 
-  static String m33(a) => "混合端口 ${a}";
+  static String m33(a) => "${a} 条";
 
-  static String m34(a) => "已加入网络 ${a}…，尚未分配到 IP";
+  static String m34(a) => "已连接 · ${a} 个出口启用";
 
   static String m35(a, b) => "无入站 ${a} 秒（期间发了 ${b} 个包）";
 
-  static String m36(a, b) => "正在自动重建连接…（第 ${a}/${b} 次）";
+  static String m36(a, b) => "接收 ${a} · 发送 ${b}";
 
-  static String m37(a) => "${a} 个设备对端 · 连接方式未知";
+  static String m37(a, b) => "正在自动重建连接…（第 ${a}/${b} 次）";
 
-  static String m38(a) => "${a}+ 个设备对端";
+  static String m38(a) => "已加入网络 ${a}…，尚未分配到 IP";
 
-  static String m39(a) => "${a} 分钟前有收包";
+  static String m39(label) => "暂无${label}";
 
-  static String m40(a) => "${a} 分钟（基线已复位）";
+  static String m40(label) => "${label}必须为数字";
 
-  static String m41(a) => "${a} 个设备对端";
+  static String m41(label) => "${label} 必须在 1024 到 49151 之间";
 
-  static String m42(a) => "${a} 条路径";
+  static String m42(count) => "${count} 秒";
 
-  static String m43(a, b) => "接收 ${a} · 发送 ${b}";
-  static String m44(a) => "${a} 秒前检测";
+  static String m43(count) => "已选择 ${count} 项";
 
-  static String m45(a) => "已超时 ${a} 秒";
-  static String m46(a) => "上一次超时维持 ${a} 秒";
+  static String m44(label) => "${label}必须为URL";
+
+  static String m45(count) => "${count} 年前";
+
+  static String m46(count) => "${count} 条路由";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -198,6 +200,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "checkUpdate": MessageLookupByLibrary.simpleMessage("检查更新"),
     "checkUpdateError": MessageLookupByLibrary.simpleMessage("当前应用已经是最新版了"),
     "clearData": MessageLookupByLibrary.simpleMessage("清除数据"),
+    "clearLogs": MessageLookupByLibrary.simpleMessage("清空日志"),
     "clipboardExport": MessageLookupByLibrary.simpleMessage("导出剪贴板"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("剪贴板导入"),
     "color": MessageLookupByLibrary.simpleMessage("颜色"),
@@ -279,6 +282,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "disconnected": MessageLookupByLibrary.simpleMessage("已断开"),
     "discoverNewVersion": MessageLookupByLibrary.simpleMessage("发现新版本"),
     "dnsDesc": MessageLookupByLibrary.simpleMessage("更新DNS相关设置"),
+    "dnsGuard": MessageLookupByLibrary.simpleMessage("DNS 守护"),
+    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
+      "只让明确已知的境外域名走境外解析，其余一律国内解析（开启时覆盖订阅的DNS配置）",
+    ),
     "dnsHijacking": MessageLookupByLibrary.simpleMessage("DNS劫持"),
     "dnsMode": MessageLookupByLibrary.simpleMessage("DNS模式"),
     "doYouWantToPass": MessageLookupByLibrary.simpleMessage("是否要通过"),
@@ -449,11 +456,117 @@ class MessageLookup extends MessageLookupByLibrary {
     "nameserverPolicy": MessageLookupByLibrary.simpleMessage("域名服务器策略"),
     "nameserverPolicyDesc": MessageLookupByLibrary.simpleMessage("指定对应域名服务器策略"),
     "network": MessageLookupByLibrary.simpleMessage("网络"),
+    "networkAddProbe": MessageLookupByLibrary.simpleMessage("添加探测目标"),
+    "networkAppVersion": MessageLookupByLibrary.simpleMessage("App 版本"),
+    "networkCheckedAgo": m19,
     "networkDesc": MessageLookupByLibrary.simpleMessage("修改网络相关设置"),
     "networkDetection": MessageLookupByLibrary.simpleMessage("网络检测"),
+    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("诊断详情"),
+    "networkDirect": MessageLookupByLibrary.simpleMessage("直连"),
     "networkException": MessageLookupByLibrary.simpleMessage("网络异常，请检查连接后重试"),
+    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage(
+      "重启 VPN 后生效",
+    ),
+    "networkExits": MessageLookupByLibrary.simpleMessage("出口"),
+    "networkIntentKept": MessageLookupByLibrary.simpleMessage(
+      "偏好已保留，开启 VPN 后生效",
+    ),
+    "networkLastError": MessageLookupByLibrary.simpleMessage("最近错误"),
+    "networkLinkDown": MessageLookupByLibrary.simpleMessage("链路异常"),
+    "networkLiveData": MessageLookupByLibrary.simpleMessage("真实数据"),
+    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage("管理路由"),
+    "networkMixedPort": m20,
+    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage(
+      "请先启用至少一个出口，再开启 VPN",
+    ),
+    "networkNoPeers": MessageLookupByLibrary.simpleMessage("暂无对端"),
+    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage("还没有探测目标。"),
+    "networkNotChecked": MessageLookupByLibrary.simpleMessage("未检测"),
+    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("未启用"),
+    "networkObservationGap": MessageLookupByLibrary.simpleMessage("观测中断"),
+    "networkObservationGapValue": m21,
+    "networkPeerPaths": m22,
+    "networkPeerStale": m23,
+    "networkPeers": MessageLookupByLibrary.simpleMessage("对端连接"),
+    "networkPeersDevices": m24,
+    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage(
+      "暂无对端（ZeroTier 对端为懒建立，无流量时无记录）",
+    ),
+    "networkPeersSummary": m25,
+    "networkPeersSummaryUnknown": m26,
+    "networkPeersTruncated": m27,
+    "networkProbeAgoSeconds": m28,
+    "networkProbeHint": MessageLookupByLibrary.simpleMessage(
+      "添加一个地址后，这里会显示它是否从本机可达。",
+    ),
+    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage(
+      "端口必须在 1-65535 之间",
+    ),
+    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage(
+      "仅支持 IP 地址（不解析域名）",
+    ),
+    "networkProbeLastOutage": m29,
+    "networkProbeOk": MessageLookupByLibrary.simpleMessage("成功"),
+    "networkProbeRate": m30,
+    "networkProbeTimedOutFor": m31,
+    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("超时"),
+    "networkProbes": MessageLookupByLibrary.simpleMessage("连通性探测"),
+    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage(
+      "静态原型：此操作尚未接入",
+    ),
+    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage(
+      "静态原型 · 数据为模拟，用于确认布局与状态语义",
+    ),
+    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage("调试：切换原型状态"),
+    "networkProxy": MessageLookupByLibrary.simpleMessage("公网代理"),
+    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage(
+      "需要底层内核生命周期改造",
+    ),
+    "networkReasonVpnOff": m32,
+    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage("主动验证未通过"),
+    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage(
+      "暂无足够证据验证",
+    ),
+    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage("正在验证恢复"),
+    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage(
+      "已观察到入站数据",
+    ),
+    "networkRecoveryState": MessageLookupByLibrary.simpleMessage("链路恢复"),
+    "networkRelay": MessageLookupByLibrary.simpleMessage("中继"),
+    "networkRetest": MessageLookupByLibrary.simpleMessage("重测"),
+    "networkRouteCount": m33,
+    "networkRunning": MessageLookupByLibrary.simpleMessage("运行中"),
+    "networkSelfHeal": MessageLookupByLibrary.simpleMessage("自愈次数"),
+    "networkServiceConnected": m34,
+    "networkServiceOff": MessageLookupByLibrary.simpleMessage(
+      "未运行 · 开启后按保存的偏好启动出口",
+    ),
+    "networkSocketGen": MessageLookupByLibrary.simpleMessage("socket 世代"),
     "networkSpeed": MessageLookupByLibrary.simpleMessage("网络速度"),
+    "networkStartFailed": MessageLookupByLibrary.simpleMessage("启动失败"),
+    "networkStarting": MessageLookupByLibrary.simpleMessage("启动中"),
+    "networkStopped": MessageLookupByLibrary.simpleMessage("已停止"),
     "networkType": MessageLookupByLibrary.simpleMessage("网络类型"),
+    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP 端口"),
+    "networkUnreachable": MessageLookupByLibrary.simpleMessage("网络不通或超时"),
+    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage("虚拟组网"),
+    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage("VPN 未运行"),
+    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN 服务"),
+    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage("等待配置"),
+    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage(
+      "已在设置中关闭 · 私网设备不可访问",
+    ),
+    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
+      "自愈次数已用尽，请关闭再重新开启 VPN",
+    ),
+    "networkZtLinkStalled": m35,
+    "networkZtRates": m36,
+    "networkZtRebuilding": m37,
+    "networkZtStarting": MessageLookupByLibrary.simpleMessage("正在连接网络…"),
+    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
+      "如果持续超过 1 分钟，请在 ZeroTier Central 确认该节点是否已授权",
+    ),
+    "networkZtWaitingIp": m38,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("中性"),
     "noData": MessageLookupByLibrary.simpleMessage("暂无数据"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("暂无快捷键"),
@@ -467,8 +580,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "none": MessageLookupByLibrary.simpleMessage("无"),
     "notSelectedTip": MessageLookupByLibrary.simpleMessage("当前代理组无法选中"),
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage("没有配置文件,请先添加配置文件"),
-    "nullTip": m19,
-    "numberTip": m20,
+    "nullTip": m39,
+    "numberTip": m40,
     "onDemand": MessageLookupByLibrary.simpleMessage("按需运行"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage("配置程序特定场景运行状态"),
     "onlyIcon": MessageLookupByLibrary.simpleMessage("仅图标"),
@@ -484,10 +597,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "override": MessageLookupByLibrary.simpleMessage("覆写"),
     "overrideDns": MessageLookupByLibrary.simpleMessage("覆写DNS"),
     "overrideDnsDesc": MessageLookupByLibrary.simpleMessage("开启后将覆盖配置中的DNS选项"),
-    "dnsGuard": MessageLookupByLibrary.simpleMessage("DNS 守护"),
-    "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
-      "只让明确已知的境外域名走境外解析，其余一律国内解析（开启时覆盖订阅的DNS配置）",
-    ),
     "overrideMode": MessageLookupByLibrary.simpleMessage("覆写模式"),
     "overrideScript": MessageLookupByLibrary.simpleMessage("覆写脚本"),
     "overwriteTypeCustom": MessageLookupByLibrary.simpleMessage("自定义"),
@@ -507,7 +616,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "port": MessageLookupByLibrary.simpleMessage("端口"),
     "portConflictTip": MessageLookupByLibrary.simpleMessage("请输入不同的端口"),
-    "portTip": m21,
+    "portTip": m41,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage("优先使用DOH的http/3"),
     "prerequisites": MessageLookupByLibrary.simpleMessage("前置条件"),
     "pressKeyboard": MessageLookupByLibrary.simpleMessage("请按下按键"),
@@ -690,7 +799,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("搜索"),
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
-    "secondsCount": m22,
+    "secondsCount": m42,
     "selectAll": MessageLookupByLibrary.simpleMessage("全选"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("选择代理"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage("选择代理集"),
@@ -698,7 +807,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectSplitStrategy": MessageLookupByLibrary.simpleMessage("请选择分流策略"),
     "selectSubRule": MessageLookupByLibrary.simpleMessage("请选择子规则"),
     "selected": MessageLookupByLibrary.simpleMessage("已选择"),
-    "selectedCountTitle": m23,
+    "selectedCountTitle": m43,
     "settings": MessageLookupByLibrary.simpleMessage("设置"),
     "show": MessageLookupByLibrary.simpleMessage("显示"),
     "shrink": MessageLookupByLibrary.simpleMessage("紧凑"),
@@ -722,6 +831,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "start": MessageLookupByLibrary.simpleMessage("启动"),
     "startVpn": MessageLookupByLibrary.simpleMessage("正在启动VPN..."),
+    "startupRestore": MessageLookupByLibrary.simpleMessage("启动时恢复上次状态"),
+    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage(
+      "打开 App 时，如果上次 VPN 是开着的就自动开启。开机自动开启由系统「始终开启的 VPN」控制。",
+    ),
     "status": MessageLookupByLibrary.simpleMessage("状态"),
     "statusDesc": MessageLookupByLibrary.simpleMessage("关闭后将使用系统DNS"),
     "stop": MessageLookupByLibrary.simpleMessage("暂停"),
@@ -772,9 +885,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "unnamed": MessageLookupByLibrary.simpleMessage("未命名"),
     "update": MessageLookupByLibrary.simpleMessage("更新"),
     "upload": MessageLookupByLibrary.simpleMessage("上传"),
+    "uploadFailed": MessageLookupByLibrary.simpleMessage("上传失败"),
+    "uploadLogs": MessageLookupByLibrary.simpleMessage("上传日志"),
+    "uploadSuccess": MessageLookupByLibrary.simpleMessage("日志已上传"),
+    "uploadingLogs": MessageLookupByLibrary.simpleMessage("正在上传日志…"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("通过URL获取配置文件"),
-    "urlTip": m24,
+    "urlTip": m44,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("用户代理"),
@@ -790,98 +907,26 @@ class MessageLookup extends MessageLookupByLibrary {
     "vpnTip": MessageLookupByLibrary.simpleMessage("重启VPN后改变生效"),
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage("WebDAV配置"),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名单模式"),
-    "yearsAgo": m25,
+    "yearsAgo": m45,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
-    "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier 日志"),
-    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage("诊断文件始终记录（约 1–2 MB/天），开关只控制界面列表"),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("未启用"),
-    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage("ZeroTier 未配置"),
+    "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier 日志"),
+    "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage(
+      "诊断文件始终记录（约 1–2 MB/天），开关只控制界面列表",
+    ),
+    "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage(
+      "ZeroTier 未配置",
+    ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("正常"),
-    "zeroTierRoutesCount": m26,
+    "zeroTierRoutesCount": m46,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("运行中"),
-    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage("引擎运行中，等待分配 IP"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("启动中"),
     "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage("引擎启动中"),
-    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("停止中"),
-    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage("引擎停止中"),
     "zeroTierStopped": MessageLookupByLibrary.simpleMessage("已停止"),
     "zeroTierStoppedDetail": MessageLookupByLibrary.simpleMessage("引擎已停止"),
-    "clearLogs": MessageLookupByLibrary.simpleMessage("清空日志"),
+    "zeroTierStopping": MessageLookupByLibrary.simpleMessage("停止中"),
+    "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage("引擎停止中"),
+    "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage("引擎运行中，等待分配 IP"),
     "zh_CN": MessageLookupByLibrary.simpleMessage("中文简体"),
-    "networkPrototypeBanner": MessageLookupByLibrary.simpleMessage("静态原型 · 数据为模拟，用于确认布局与状态语义"),
-    "networkRetest": MessageLookupByLibrary.simpleMessage("重测"),
-    "networkPrototypeSwitch": MessageLookupByLibrary.simpleMessage("调试：切换原型状态"),
-    "networkVpnService": MessageLookupByLibrary.simpleMessage("VPN 服务"),
-    "networkServiceOff": MessageLookupByLibrary.simpleMessage("未运行 · 开启后按保存的偏好启动出口"),
-    "networkExits": MessageLookupByLibrary.simpleMessage("出口"),
-    "networkProxy": MessageLookupByLibrary.simpleMessage("公网代理"),
-    "networkVirtualNetwork": MessageLookupByLibrary.simpleMessage("虚拟组网"),
-    "networkStopped": MessageLookupByLibrary.simpleMessage("已停止"),
-    "networkStartFailed": MessageLookupByLibrary.simpleMessage("启动失败"),
-    "networkNotEnabled": MessageLookupByLibrary.simpleMessage("未启用"),
-    "networkStarting": MessageLookupByLibrary.simpleMessage("启动中"),
-    "networkRunning": MessageLookupByLibrary.simpleMessage("运行中"),
-    "networkLinkDown": MessageLookupByLibrary.simpleMessage("链路异常"),
-    "networkWaitingConfig": MessageLookupByLibrary.simpleMessage("等待配置"),
-    "networkDirect": MessageLookupByLibrary.simpleMessage("直连"),
-    "networkRelay": MessageLookupByLibrary.simpleMessage("中继"),
-    "networkNoPeers": MessageLookupByLibrary.simpleMessage("暂无对端"),
-    "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage("需要底层内核生命周期改造"),
-    "networkVpnNotRunning": MessageLookupByLibrary.simpleMessage("VPN 未运行"),
-    "networkIntentKept": MessageLookupByLibrary.simpleMessage("偏好已保留，开启 VPN 后生效"),
-    "networkPrototypeAction": MessageLookupByLibrary.simpleMessage("静态原型：此操作尚未接入"),
-    "networkNoProbeTargets": MessageLookupByLibrary.simpleMessage("还没有探测目标。"),
-    "networkProbeHint": MessageLookupByLibrary.simpleMessage("添加一个地址后，这里会显示它是否从本机可达。"),
-    "networkAddProbe": MessageLookupByLibrary.simpleMessage("添加探测目标"),
-    "networkNotChecked": MessageLookupByLibrary.simpleMessage("未检测"),
-    "networkProbeOk": MessageLookupByLibrary.simpleMessage("成功"),
-    "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("超时"),
-    "networkPeers": MessageLookupByLibrary.simpleMessage("对端连接"),
-    "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage("暂无对端（ZeroTier 对端为懒建立，无流量时无记录）"),
-    "networkDiagnostics": MessageLookupByLibrary.simpleMessage("诊断详情"),
-    "networkManagedRoutes": MessageLookupByLibrary.simpleMessage("管理路由"),
-    "networkUdpPort": MessageLookupByLibrary.simpleMessage("UDP 端口"),
-    "networkSocketGen": MessageLookupByLibrary.simpleMessage("socket 世代"),
-    "networkSelfHeal": MessageLookupByLibrary.simpleMessage("自愈次数"),
-    "networkLastError": MessageLookupByLibrary.simpleMessage("最近错误"),
-    "networkServiceConnected": m27,
-    "networkPeersSummary": m28,
-    "networkReasonVpnOff": m29,
-    "networkCheckedAgo": m30,
-    "networkProbeRate": m31,
-    "networkProbeAgoSeconds": m44,
-    "networkRouteCount": m32,
-    "networkProbes": MessageLookupByLibrary.simpleMessage("连通性探测"),
-    "networkLiveData": MessageLookupByLibrary.simpleMessage("真实数据"),
-    "networkMixedPort": m33,
-    "networkZtWaitingIp": m34,
-    "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage("如果持续超过 1 分钟，请在 ZeroTier Central 确认该节点是否已授权"),
-    "networkZtStarting": MessageLookupByLibrary.simpleMessage("正在连接网络…"),
-    "networkZtDisabledLine": MessageLookupByLibrary.simpleMessage("已在设置中关闭 · 私网设备不可访问"),
-    "networkZtLinkStalled": m35,
-    "networkZtRebuilding": m36,
-    "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage("自愈次数已用尽，请关闭再重新开启 VPN"),
-    "networkPeersSummaryUnknown": m37,
-    "networkPeersTruncated": m38,
-    "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage("仅支持 IP 地址（不解析域名）"),
-    "networkProbeInvalidPort": MessageLookupByLibrary.simpleMessage("端口必须在 1-65535 之间"),
-    "networkPeerStale": m39,
-    "networkAppVersion": MessageLookupByLibrary.simpleMessage("App 版本"),
-    "networkObservationGapValue": m40,
-    "networkRecoveryState": MessageLookupByLibrary.simpleMessage("链路恢复"),
-    "networkRecoveryPending": MessageLookupByLibrary.simpleMessage("正在验证恢复"),
-    "networkRecoveryRecovered": MessageLookupByLibrary.simpleMessage("已观察到入站数据"),
-    "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage("主动验证未通过"),
-    "networkRecoveryInconclusive": MessageLookupByLibrary.simpleMessage("暂无足够证据验证"),
-    "networkObservationGap": MessageLookupByLibrary.simpleMessage("观测中断"),
-    "startupRestore": MessageLookupByLibrary.simpleMessage("启动时恢复上次状态"),
-    "startupRestoreDesc": MessageLookupByLibrary.simpleMessage("打开 App 时，如果上次 VPN 是开着的就自动开启。开机自动开启由系统「始终开启的 VPN」控制。"),
-    "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage("请先启用至少一个出口，再开启 VPN"),
-    "networkExitTakesEffectLater": MessageLookupByLibrary.simpleMessage("重启 VPN 后生效"),
-    "networkPeersDevices": m41,
-    "networkPeerPaths": m42,
-    "networkZtRates": m43,
-    "networkProbeTimedOutFor": m45,
-    "networkProbeLastOutage": m46,
   };
 }

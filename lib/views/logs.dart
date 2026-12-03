@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/dav_client.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -96,46 +98,132 @@ class _LogsViewState extends ConsumerState<LogsView> {
     }
   }
 
-  Future<void> _handleExport() async {
-    final appLocalizations = context.appLocalizations;
+  /// 导出内容（明文）+ 压缩产物（.gz）。保存与上传两个入口共用，避免两套打包逻辑。
+  Future<File> _buildExportFile() async {
     final filteredLogs = _currentLogs;
     final scopeName = _scope == _LogScope.zeroTier ? 'zeroTier' : 'other';
+    // 0.9.37：先把 aux 文件读成结构化条目，文件头才能给出每个文件的
+    // bytes / first / last —— 「这份导出里每个来源到底覆盖到哪一刻」必须
+    // 一眼可见，否则切窗又得靠猜（四天历史混进一份导出就是这么发生的）。
+    // 以下都是 <home>/logs/ 下的落盘文件：内存缓冲会滚动丢弃，这些文件保存
+    // 更长的历史。**每个文件都连 .1 历史档一起导出** —— 只有当前文件时，
+    // 滚动一次前半段就永久拿不到了（2026-11-27 实测：diag 段只覆盖 28–34 分钟）。
+    final auxLogs = <_AuxLog>[];
+    for (final entry in const [
+      ('zt-events.log', 'ZT events log'),
+      ('zt-events.log.1', 'ZT events log (prev)'),
+      ('zt-datapath.log', 'ZT datapath log'),
+      ('zt-datapath.log.1', 'ZT datapath log (prev)'),
+      ('zt-diag.log', 'ZT diag snapshots'),
+      ('zt-diag.log.1', 'ZT diag snapshots (prev)'),
+      ('app-diag.log', 'App/network diag snapshots'),
+    ]) {
+      final text = await _readAuxText(entry.$1);
+      if (text != null) {
+        auxLogs.add(_AuxLog(entry.$1, entry.$2, text));
+      }
+    }
+    var logString = _buildExportHeader(filteredLogs, scopeName, auxLogs);
+    logString += await encodeLogsTask(filteredLogs);
+    for (final aux in auxLogs) {
+      logString += '\n\n===== ${aux.title} =====\n${aux.text}';
+    }
+    final tempFilePath = await appPath.tempFilePath;
+    final plain = File(tempFilePath);
+    await plain.safeWriteAsString(logString);
+    // 2026-12-03：导出即压缩。日志是纯文本，实测 18.9 MB → 1.2 MB（≈16:1），
+    // 上传时这是整条链路最慢的一步。流式压缩，不把 19 MB 整个读进内存。
+    final gzFile = File('$tempFilePath.gz');
+    if (await gzFile.exists()) {
+      await gzFile.safeDelete();
+    }
+    await plain.openRead().transform(gzip.encoder).pipe(gzFile.openWrite());
+    await plain.safeDelete();
+    return gzFile;
+  }
+
+  Future<void> _handleExport() async {
+    final appLocalizations = context.appLocalizations;
     final res = await globalState.safeRun<bool>(() async {
-      // 0.9.37：先把 aux 文件读成结构化条目，文件头才能给出每个文件的
-      // bytes / first / last —— 「这份导出里每个来源到底覆盖到哪一刻」必须
-      // 一眼可见，否则切窗又得靠猜（四天历史混进一份导出就是这么发生的）。
-      // 以下都是 <home>/logs/ 下的落盘文件：内存缓冲会滚动丢弃，这些文件保存
-      // 更长的历史。**每个文件都连 .1 历史档一起导出** —— 只有当前文件时，
-      // 滚动一次前半段就永久拿不到了（2026-11-27 实测：diag 段只覆盖 28–34 分钟）。
-      final auxLogs = <_AuxLog>[];
-      for (final entry in const [
-        ('zt-events.log', 'ZT events log'),
-        ('zt-events.log.1', 'ZT events log (prev)'),
-        ('zt-datapath.log', 'ZT datapath log'),
-        ('zt-datapath.log.1', 'ZT datapath log (prev)'),
-        ('zt-diag.log', 'ZT diag snapshots'),
-        ('zt-diag.log.1', 'ZT diag snapshots (prev)'),
-        ('app-diag.log', 'App/network diag snapshots'),
-      ]) {
-        final text = await _readAuxText(entry.$1);
-        if (text != null) {
-          auxLogs.add(_AuxLog(entry.$1, entry.$2, text));
-        }
-      }
-      var logString = _buildExportHeader(filteredLogs, scopeName, auxLogs);
-      logString += await encodeLogsTask(filteredLogs);
-      for (final aux in auxLogs) {
-        logString += '\n\n===== ${aux.title} =====\n${aux.text}';
-      }
-      final tempFilePath = await appPath.tempFilePath;
-      final file = File(tempFilePath);
-      await file.safeWriteAsString(logString);
-      return await picker.saveFileWithPath(utils.logFile, tempFilePath) != null;
+      final file = await _buildExportFile();
+      return await picker.saveFileWithPath('${utils.logFile}.gz', file.path) !=
+          null;
     }, title: appLocalizations.exportLogs);
-    if (res != true) return;
-    globalState.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(text: appLocalizations.exportSuccess),
+    if (res != true || !mounted) return;
+    // 2026-12-03：成功后不再弹需要点「确定」的模态框（系统保存框已确认过一次），
+    // 改用底部状态条，自动消失。
+    context.showNotifier(appLocalizations.exportSuccess);
+  }
+
+  /// 导出并直接上传到备份里配置的 WebDAV（i3: /FlClashTier/logs/<文件名>.log.gz）。
+  Future<void> _handleExportToWebDav() async {
+    final appLocalizations = context.appLocalizations;
+    final dav = ref.read(davSettingProvider);
+    if (dav == null || dav.uri.trim().isEmpty || dav.user.trim().isEmpty) {
+      context.showNotifier(appLocalizations.pleaseBindWebDAV);
+      return;
+    }
+    _showProgressDialog(appLocalizations.uploadingLogs);
+    var closed = false;
+    void closeDialog() {
+      if (closed) return;
+      closed = true;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      if (navigator.canPop()) {
+        navigator.pop();
+      }
+    }
+
+    try {
+      final file = await _buildExportFile();
+      await DAVClient(dav).uploadLog(file.path, _remoteLogName());
+      closeDialog();
+      if (!mounted) return;
+      context.showNotifier(appLocalizations.uploadSuccess);
+    } catch (e) {
+      closeDialog();
+      if (!mounted) return;
+      final isNetwork = e is TimeoutException || e is SocketException;
+      globalState.showMessage(
+        title: appLocalizations.tip,
+        message: TextSpan(
+          text: isNetwork
+              ? appLocalizations.networkUnreachable
+              : appLocalizations.uploadFailed,
+        ),
+      );
+    }
+  }
+
+
+  /// 远端文件名带时分：同一天可能导出多份（白天 / 夜间各一份），同名会互相覆盖。
+  String _remoteLogName() {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${appName}_${now.year}-${two(now.month)}-${two(now.day)}_'
+        '${two(now.hour)}${two(now.minute)}.log.gz';
+  }
+
+  void _showProgressDialog(String text) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(text)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -327,6 +415,13 @@ class _LogsViewState extends ConsumerState<LogsView> {
                 tooltip: appLocalizations.exportLogs,
                 onPressed: _handleExport,
                 child: const Icon(Icons.save_as_outlined),
+              ),
+              const SizedBox(height: 12),
+              FloatingActionButton.small(
+                heroTag: 'upload_logs',
+                tooltip: appLocalizations.uploadLogs,
+                onPressed: _handleExportToWebDav,
+                child: const Icon(Icons.cloud_upload_outlined),
               ),
               const SizedBox(height: 12),
               FadeRotationScaleBox(

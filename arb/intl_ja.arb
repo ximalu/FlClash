@@ -646,5 +646,10 @@
   "networkExitTakesEffectLater": "VPN の再起動後に反映されます",
   "networkPeersDevices": "{a} 台のデバイスピア",
   "networkPeerPaths": "{a} 本のパス",
-  "networkZtRates": "受信 {a} · 送信 {b}"
+  "networkZtRates": "受信 {a} · 送信 {b}",
+  "uploadLogs": "ログをアップロード",
+  "uploadingLogs": "ログをアップロード中…",
+  "uploadSuccess": "ログをアップロードしました",
+  "networkUnreachable": "ネットワークに接続できないかタイムアウトしました",
+  "uploadFailed": "アップロードに失敗しました"
 }
