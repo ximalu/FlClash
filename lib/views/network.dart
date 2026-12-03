@@ -637,6 +637,46 @@ class _ProbeCard extends ConsumerWidget {
         ),
       );
     }
+    if (state.probesGated) {
+      // 这张卡的语义是「组网连通性」（2026-12-03 定，整卡门控、不拆分公网探测）。
+      // 组网未运行时不做探测：Socket.connect 会经 TUN → pump → mihomo 被代理
+      // 在本地接受，给出 1 ms 的假阳性，比不显示更糟（#86）。
+      return Card(
+        margin: EdgeInsets.zero,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  l10n.networkProbeZtNotRunning,
+                  style: textTheme.bodyMedium?.copyWith(color: scheme.outline),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () =>
+                        _showProbeDialog(context, ref, edit: editContext),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(l10n.networkAddProbe),
+                  ),
+                  const Spacer(),
+                  Text(
+                    l10n.networkNotChecked,
+                    style: textTheme.labelSmall?.copyWith(color: scheme.outline),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final checkedAgo = state.checkedAgoSec;
     return Card(
       margin: EdgeInsets.zero,

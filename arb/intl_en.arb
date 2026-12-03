@@ -614,6 +614,7 @@
   "networkCheckedAgo": "{a}s ago",
   "networkProbeRate": "TCP ok {a}/{b}",
   "networkRouteCount": "{a} routes",
+  "networkProbeZtNotRunning": "Networking is not running · not probed",
   "networkProbes": "Probes",
   "networkProbeAgoSeconds": "Checked ${a}s ago",
   "networkProbeTimedOutFor": "Timed out ${a}s",

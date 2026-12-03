@@ -614,6 +614,7 @@
   "networkCheckedAgo": "{a} 秒前",
   "networkProbeRate": "TCP 成功 {a}/{b}",
   "networkRouteCount": "{a} 件のルート",
+  "networkProbeZtNotRunning": "ネットワーク未稼働 · 未計測",
   "networkProbes": "計測",
   "networkProbeAgoSeconds": "{a} 秒前に検査",
   "networkProbeTimedOutFor": "{a} 秒タイムアウト中",

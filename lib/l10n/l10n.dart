@@ -5039,6 +5039,16 @@ class AppLocalizations {
     );
   }
 
+  /// `Networking is not running · not probed`
+  String get networkProbeZtNotRunning {
+    return Intl.message(
+      'Networking is not running · not probed',
+      name: 'networkProbeZtNotRunning',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Probes`
   String get networkProbes {
     return Intl.message('Probes', name: 'networkProbes', desc: '', args: []);

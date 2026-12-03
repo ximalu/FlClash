@@ -698,6 +698,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkProbeRate": m30,
     "networkProbeTimedOutFor": m31,
     "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("Timeout"),
+    "networkProbeZtNotRunning": MessageLookupByLibrary.simpleMessage(
+      "Networking is not running · not probed",
+    ),
     "networkProbes": MessageLookupByLibrary.simpleMessage("Probes"),
     "networkPrototypeAction": MessageLookupByLibrary.simpleMessage(
       "Static prototype: not wired yet",

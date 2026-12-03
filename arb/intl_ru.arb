@@ -614,6 +614,7 @@
   "networkCheckedAgo": "{a} с назад",
   "networkProbeRate": "TCP успешно {a}/{b}",
   "networkRouteCount": "Маршрутов: {a}",
+  "networkProbeZtNotRunning": "Сеть не запущена · не проверялось",
   "networkProbes": "Проверки",
   "networkProbeAgoSeconds": "Проверено {a} с назад",
   "networkProbeTimedOutFor": "Таймаут {a} с",

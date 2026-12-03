@@ -566,6 +566,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkProbeRate": m30,
     "networkProbeTimedOutFor": m31,
     "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
+    "networkProbeZtNotRunning": MessageLookupByLibrary.simpleMessage(
+      "ネットワーク未稼働 · 未計測",
+    ),
     "networkProbes": MessageLookupByLibrary.simpleMessage("計測"),
     "networkPrototypeAction": MessageLookupByLibrary.simpleMessage(
       "静的な原型: 未接続",

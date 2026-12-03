@@ -555,6 +555,13 @@ class NetworkStateController extends Notifier<NetworkState> {
     _intent ??= await _loadIntent();
     if (!_probesVisible()) return;
     if (_readVpnStatus() != VpnStatus.on) return;
+    // 「连通性探测」只测组网：组网没起来就不探（#86）。
+    // 组网未运行时 Socket.connect 走 TUN → pump → mihomo，代理在本地先回
+    // SYN-ACK，结果会是 1 ms「成功」而目标根本不可达。
+    if (!_ztProbeReady()) {
+      if (_probeRuntimes.isNotEmpty) _probeRuntimes.clear();
+      return;
+    }
     final targets = (_intent?.probes ?? const <ProbeTarget>[])
         .where((target) => target.enabled && target.isValid)
         .toList();
@@ -573,6 +580,15 @@ class NetworkStateController extends Notifier<NetworkState> {
     } finally {
       _probing = false;
     }
+  }
+
+  /// 组网可探测：core 报 RUNNING 且已分配 IP。快照过期按"不可探测"处理。
+  bool _ztProbeReady() {
+    final snap = _liveSnapshot();
+    if (snap == null) return false;
+    final state = (snap['state'] as String? ?? '').toUpperCase().trim();
+    final ip = (snap['ipv4'] as String? ?? '').trim();
+    return state == 'RUNNING' && ip.isNotEmpty;
   }
 
   /// 探测需要页面可见（网络页或仪表盘）才跑，避免后台白耗电。
@@ -706,6 +722,9 @@ class NetworkStateController extends Notifier<NetworkState> {
     final snapshot = _liveSnapshot();
     final rawState = (snapshot?['state'] as String? ?? '').toUpperCase();
     final ip = (snapshot?['ipv4'] as String? ?? '').trim();
+    // 组网可探测的唯一判据：core 报 RUNNING **且**已经给手机分配了 IP。
+    // 只判"内核在跑"不够——没地址时组网一样不可用，探测必然假阳性（#86）。
+    final ztReady = rawState == 'RUNNING' && ip.isNotEmpty;
     final networkId = (snapshot?['networkId'] as String? ?? '').trim();
     final nodeAddress = (snapshot?['nodeAddress'] as String? ?? '').trim();
     final routes = _asNonNegativeInt(snapshot?['routes']) ?? 0;
@@ -816,7 +835,8 @@ class NetworkStateController extends Notifier<NetworkState> {
       peers: _mapPeers(snapshot),
       ztNeighborIps: _mapStringList(snapshot?['ztNeighborIps']),
       restoreOnLaunch: intent.restoreOnLaunch,
-      probes: _probeEntries(intent, vpnOn: vpnOn),
+      probes: _probeEntries(intent, vpnOn: vpnOn && ztReady),
+      probesGated: vpnOn && !ztReady,
       lastError: lastError.isEmpty ? null : lastError,
       nodeAddress: nodeAddress,
       networkId: networkId,

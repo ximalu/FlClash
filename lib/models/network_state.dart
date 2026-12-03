@@ -339,6 +339,11 @@ class NetworkState {
   final bool restoreOnLaunch;
   final List<ProbeEntry> probes;
 
+  /// 探测卡被组网状态门控（VPN 在跑，但组网没起来 / 没拿到 IP）。
+  /// 这张卡的语义是「组网连通性」（2026-12-03 定）：组网未运行时不做探测，
+  /// 因为 Socket.connect 会经 TUN → pump → mihomo 被本地接受，给出 1 ms 假阳性（#86）。
+  final bool probesGated;
+
   final String? lastError;
   final String nodeAddress;
   final String networkId;
@@ -369,6 +374,7 @@ class NetworkState {
     this.ztNeighborIps = const [],
     this.restoreOnLaunch = false,
     this.probes = const [],
+    this.probesGated = false,
     this.lastError,
     this.nodeAddress = '',
     this.networkId = '',
