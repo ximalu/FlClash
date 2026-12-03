@@ -105,6 +105,19 @@ func ResetDataPathLog() bool {
 	return true
 }
 
+// ResetAppDiagLog 清空 app-diag.log（Kotlin 侧 zt-bind 快照）与其 .1 归档（#82）。
+//
+// Kotlin 每次写入都是 appendText（写完即关），所以直接 truncate 不会打断写入端。
+func ResetAppDiagLog() bool {
+	dir := dpLogDir()
+	ok := true
+	if err := os.Truncate(filepath.Join(dir, "app-diag.log"), 0); err != nil && !os.IsNotExist(err) {
+		ok = false
+	}
+	_ = os.Remove(filepath.Join(dir, "app-diag.log.1"))
+	return ok
+}
+
 // logDataPathf 同时写到 App 日志流（日志页可见）和日志文件（可导出）。
 func logDataPathf(format string, args ...any) {
 	line := fmt.Sprintf(format, args...)

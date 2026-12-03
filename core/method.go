@@ -338,10 +338,13 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 		response.success(true)
 		return
 	case resetLogsMethod:
-		// 导出成功后清空本机日志（#79）：datapath + events，避免每次导出
-		// 都带上已经导出过的旧内容。由 Dart 侧在文件已落盘 / 上传成功后才调用。
+		// 导出成功后清空本机日志（#79 + #82）：datapath / events / diag。
+		// 只清「随导出走掉」的文件；由 Dart 侧在文件已落盘 / 上传成功后才调用。
+		// diag 必须一起清：它单份可到 3 MB，不清就等于每次增量导出都重传一遍
+		// （2026-12-03 实测 #82）。
 		resetDataPathLog()
 		zerotier.ResetEventLog()
+		resetDiagLogs()
 		response.success(true)
 		return
 	default:

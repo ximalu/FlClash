@@ -66,6 +66,34 @@ func DiagLogPath() string {
 	return diagPath
 }
 
+// ResetDiagLog 清空诊断快照（当前文件 + .1 归档），由「导出成功后清空」调用（#82）。
+//
+// 为什么必须一起清：zt-diag 每 15–60 s 一行、每行约 2 KB，8 小时就有 1+ MB，
+// 加上 .1 归档可到 3 MB——它不在 datapath/events 的清空范围里，于是每次
+// 「增量导出」都把它整份重新打包一遍（2026-12-03 实测占一次导出解压体积的 99.5%）。
+// 内容已经在导出包（以及 logs/export/ 的最近 10 份）里，清空后只写新增。
+func ResetDiagLog() bool {
+	diagMu.Lock()
+	defer diagMu.Unlock()
+	if diagHome == "" {
+		return false
+	}
+	path := filepath.Join(diagHome, "logs", diagFileName)
+	if diagFile != nil {
+		_ = diagFile.Close()
+		diagFile = nil
+	}
+	_ = os.Remove(path + ".1")
+	if err := os.Truncate(path, 0); err != nil && !os.IsNotExist(err) {
+		return false
+	}
+	diagSize = 0
+	diagPath = path
+	// 让清空后的第一拍立刻写一行基线，而不是等满 60 s。
+	diagLastAt = time.Time{}
+	return true
+}
+
 func diagAppend(line []byte) {
 	diagMu.Lock()
 	defer diagMu.Unlock()
