@@ -81,6 +81,25 @@ func NoteAppEvent(msg string) {
 	ZtEventRecord("info", msg)
 }
 
+// ResetEventLog 截断事件日志及其历史档（导出成功后由 App 调用，#79）。
+func ResetEventLog() bool {
+	ztEventMu.Lock()
+	defer ztEventMu.Unlock()
+	if ztEventFile != nil {
+		_ = ztEventFile.Close()
+		ztEventFile = nil
+	}
+	if ztEventPath == "" && ztEventHome != "" {
+		ztEventPath = filepath.Join(ztEventHome, "logs", ztEventFileName)
+	}
+	if ztEventPath != "" {
+		_ = os.Truncate(ztEventPath, 0)
+		_ = os.Remove(ztEventPath + ".1")
+	}
+	ztEventSize = 0
+	return true
+}
+
 // ZtEventRecord 追加一行 ZT 事件。失败仅静默降级，绝不影响数据面。
 func ZtEventRecord(level, msg string) {
 	ztEventMu.Lock()

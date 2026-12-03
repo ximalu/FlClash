@@ -231,6 +231,11 @@ class CoreController {
     return _interface.restartZeroTierNode();
   }
 
+  /// 导出成功后清空本机日志文件（datapath + events），让下次导出只含增量。
+  Future<bool> resetLogs() {
+    return _interface.resetLogs();
+  }
+
   void resetTraffic() {
     _interface.resetTraffic();
   }

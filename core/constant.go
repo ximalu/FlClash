@@ -123,6 +123,9 @@ const (
 	// 打上与 zt-events 同一时钟的时间戳并落盘（#53 观测面 A/B，2026-12-01）。
 	// 语义 = “事件发生时刻”，不是“宏动作时刻”，也绝不参与任何判定。
 	ztEventMethod CoreMethod = "ztEvent"
+	// resetLogs：日志导出成功后清空本机日志文件（datapath + events），
+	// 让每次导出只包含上次导出之后的新内容（#79，2026-12-03）。
+	resetLogsMethod CoreMethod = "resetLogs"
 )
 
 type CoreMethod string

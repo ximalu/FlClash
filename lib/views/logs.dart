@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/dav_client.dart';
+import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -150,6 +151,8 @@ class _LogsViewState extends ConsumerState<LogsView> {
           null;
     }, title: appLocalizations.exportLogs);
     if (res != true || !mounted) return;
+    // 导出成功（文件已落盘）后清空本机日志，下一次导出只含新增内容（#79）。
+    unawaited(coreController.resetLogs());
     // 2026-12-03：成功后不再弹需要点「确定」的模态框（系统保存框已确认过一次），
     // 改用底部状态条，自动消失。
     context.showNotifier(appLocalizations.exportSuccess);
@@ -177,6 +180,8 @@ class _LogsViewState extends ConsumerState<LogsView> {
     try {
       final file = await _buildExportFile();
       await DAVClient(dav).uploadLog(file.path, _remoteLogName());
+      // 上传成功（对端已收到）后清空本机日志，下一次导出只含新增内容（#79）。
+      unawaited(coreController.resetLogs());
       closeDialog();
       if (!mounted) return;
       context.showNotifier(appLocalizations.uploadSuccess);

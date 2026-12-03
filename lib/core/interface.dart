@@ -87,6 +87,10 @@ mixin CoreInterface {
   /// 换网后重建整个 ZT Node（清掉对端旧路径）= 人为制造一次冷启动。
   /// 实机：冷启动 <30s 连上；只换 socket 要等路径过期约 4 分钟。
   FutureOr<bool> restartZeroTierNode();
+
+  /// 清空本机日志文件（datapath + events）。只在导出文件已落盘 / 上传成功后调用，
+  /// 让每次导出只包含上次导出之后的新内容（#79，2026-12-03）。
+  FutureOr<bool> resetLogs();
 }
 
 abstract class CoreHandlerInterface with CoreInterface {
@@ -404,6 +408,15 @@ abstract class CoreHandlerInterface with CoreInterface {
     final data = await _invokeMethod<bool>(
       method: CoreMethod.restartZeroTierNode,
       timeout: const Duration(seconds: 15),
+    );
+    return data ?? false;
+  }
+
+  @override
+  Future<bool> resetLogs() async {
+    final data = await _invokeMethod<bool>(
+      method: CoreMethod.resetLogs,
+      timeout: const Duration(seconds: 5),
     );
     return data ?? false;
   }

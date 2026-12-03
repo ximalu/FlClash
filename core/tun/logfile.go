@@ -22,8 +22,11 @@ import (
 )
 
 const (
-	dpLogMaxBytes = 8 << 20 // 8 MiB（+ .1 历史档；1 s 换网采样下约覆盖 11 h）
-	dpLogKeep     = 1       // 保留 1 个历史档（.1）
+	// 24 MiB：按实测 1.04 MiB/h（2026-12-03，8 MiB 只够 7.7 h）约覆盖 23 h，
+	// 加上 .1 兜底可到 ~46 h。正常有「导出成功后清空」（#79），文件通常只有几 MiB；
+	// 这个上限只负责「很久没导出」时不丢历史。
+	dpLogMaxBytes = 24 << 20
+	dpLogKeep     = 1 // 保留 1 个历史档（.1）
 )
 
 var (
@@ -82,6 +85,24 @@ func dpLogWrite(line string) {
 			_ = os.Rename(dpLogPath, old)
 		}
 	}
+}
+
+// ResetDataPathLog 截断数据面日志及其历史档（导出成功后由 App 调用，#79）。
+// 只做文件级清空，不动任何运行态计数：后续行继续使用绝对计数，分析侧按 delta 处理。
+func ResetDataPathLog() bool {
+	dpLogMu.Lock()
+	defer dpLogMu.Unlock()
+	if dpLogPath == "" {
+		dpLogPath = filepath.Join(dpLogDir(), "zt-datapath.log")
+	}
+	if dpLogFile != nil {
+		_ = dpLogFile.Close()
+		dpLogFile = nil
+	}
+	_ = os.Truncate(dpLogPath, 0)
+	_ = os.Remove(fmt.Sprintf("%s.%d", dpLogPath, dpLogKeep))
+	dpLogSize = 0
+	return true
 }
 
 // logDataPathf 同时写到 App 日志流（日志页可见）和日志文件（可导出）。

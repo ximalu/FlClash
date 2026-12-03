@@ -39,6 +39,7 @@ enum CoreMethod {
   getZeroTierStatus,
   rebuildZeroTierSocket,
   restartZeroTierNode,
+  resetLogs,
 }
 
 class CoreMethodCall {

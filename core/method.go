@@ -337,6 +337,13 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 		}
 		response.success(true)
 		return
+	case resetLogsMethod:
+		// 导出成功后清空本机日志（#79）：datapath + events，避免每次导出
+		// 都带上已经导出过的旧内容。由 Dart 侧在文件已落盘 / 上传成功后才调用。
+		resetDataPathLog()
+		zerotier.ResetEventLog()
+		response.success(true)
+		return
 	default:
 		if !handlePlatformMethodCall(call, response) {
 			response.notImplemented(call.Method)
