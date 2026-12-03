@@ -646,5 +646,10 @@
   "networkExitTakesEffectLater": "Применится после перезапуска VPN",
   "networkPeersDevices": "Пиров-устройств: {a}",
   "networkPeerPaths": "Путей: {a}",
-  "networkZtRates": "Приём {a} · Отправка {b}"
+  "networkZtRates": "Приём {a} · Отправка {b}",
+  "uploadLogs": "Загрузить журнал",
+  "uploadingLogs": "Загрузка журнала…",
+  "uploadSuccess": "Журнал загружен",
+  "networkUnreachable": "Сеть недоступна или тайм-аут",
+  "uploadFailed": "Не удалось загрузить"
 }

@@ -101,11 +101,21 @@ func (e *Engine) handleEgressStallLocked(now time.Time) bool {
 	gen := e.socketGen.Load()
 
 	// 换过 socket / 刚重建过 node：路径重新学，观测基线重来。
-	// 新 socket 世代里复位次数归零（既有语义）；但 wdEgressResetAt 保留 ——
-	// 它是恢复动作的冷却窗，换 socket 不应让刚做过的 peer reset 被忘掉。
+	//
+	// 只重建观测基线；**恢复动作记录（wdEgressResets / wdEgressResetAt）必须保留**。
+	//
+	// 2026-12-01 真机：换网期间 socket 世代抖动，旧代码在这里清 resets，于是
+	// egressResetMax=2 形同虚设 —— 日志里四次 reset 全部打印 (#1)，每次清空
+	// LEAF 路径后对端还没学到新端点又被清一次，反而拖长恢复（240.6 s）。
+	//
+	// 生命周期定义：wdEgressResets 属于「一次 egress 故障事件」——
+	//   起点 = 判死（dnat 冻结且 snat 在涨），终点 = dnat 前进（链路真的恢复）。
+	// socket 世代变化**不是**故障结束的证据；node 重建（resetWatchdogBaselines）
+	// 才是另一次全新开始，那里清 resets 是刻意的。
 	if gen != e.wdEgressGen || e.wdEgressAt.IsZero() {
+		Infof("[ZT-EGRESS] socketGen %d->%d: baseline rebuilt, resets kept (%d/%d)",
+			e.wdEgressGen, gen, e.wdEgressResets, egressResetMax)
 		e.rebuildEgressBaselineLocked(now, gen, snat, dnat)
-		e.wdEgressResets = 0
 		return false
 	}
 
@@ -130,7 +140,14 @@ func (e *Engine) handleEgressStallLocked(now time.Time) bool {
 		return false
 	}
 	if dnat > e.wdEgressDnat {
-		// 回帧了：这就是「链路真的活着」的唯一正面证据。
+		// 回帧了：这就是「链路真的活着」的唯一正面证据，也是本次故障事件的终点。
+		// 恢复后重新给满 egressResetMax 次预算；wdEgressResetAt 保留，继续施加
+		// 30 s 冷却，防止刚恢复就抖动时立刻再把路径清一遍。
+		if e.wdEgressResets != 0 {
+			Infof("[ZT-EGRESS] egress recovered (dnat %d->%d): reset budget restored (%d->0)",
+				e.wdEgressDnat, dnat, e.wdEgressResets)
+			e.wdEgressResets = 0
+		}
 		e.wdEgressAt = now
 		e.wdEgressSnat = snat
 		e.wdEgressDnat = dnat

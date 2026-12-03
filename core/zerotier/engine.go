@@ -179,7 +179,7 @@ type Engine struct {
 	wdEgressDnat      uint64                     // 上次 dnat 前进时的 dnat
 	wdEgressGen       uint64                     // 观测时的 socketGen（换了就重置基线）
 	wdEgressFrozenMs  int64                      // 最近一次判定的 dnat 冻结时长（ms）
-	wdEgressResets    int                        // 本 socket 世代内已做的 peer 级复位次数
+	wdEgressResets    int                        // 本次 egress 故障事件内已做的 peer 级复位次数（dnat 恢复才归零，socket 世代变化不清）
 	wdEgressResetAt   time.Time                  // 上次 peer 级复位的时刻（限速用）
 	wdEgressWarnAt    time.Time                  // 上次输出 stalled 告警的时刻（限速用）
 	wdEgressBackwards uint64                     // 累计观察到计数器回退的次数（A 档诊断用，不参与判据）
@@ -412,6 +412,11 @@ func StartEngine(cfg Config, protect func(int) bool, homeDir string) (*Engine, e
 func (e *Engine) start(cfg Config, protect func(int) bool, homeDir string) error {
 	diagSetHome(homeDir)
 	ztEventSetHome(homeDir)
+	// 2026-11-30（0.9.37）：会话起点标记。导出日志里必须能一眼定位「本次运行
+	// 从哪一刻开始」，切窗不再靠猜零点（此前四天历史混在同一份导出里，`--since`
+	// 只能靠人肉对首场时间）。前缀 `[boot] session start` 逐字节冻结：0.9.38 只
+	// 允许在这之后追加静态字段，不许改前缀与字段顺序。
+	Infof("[boot] session start")
 	identityPath := filepath.Join(homeDir, IdentityFileName)
 	if homeDir != "" {
 		cpath := C.CString(identityPath)
@@ -501,12 +506,13 @@ func (e *Engine) start(cfg Config, protect func(int) bool, homeDir string) error
 		return err
 	}
 
-	e.wg.Add(5)
+	e.wg.Add(6)
 	go e.receiveLoop()
 	go e.receiveLoop6()
 	go e.backgroundLoop()
 	go e.engineLoop()
 	go e.socketWatchdog()
+	go e.obsLoop()
 
 	rc := C.flclashtier_zt_join(C.uint64_t(nwid))
 	if rc != 0 {
@@ -592,6 +598,8 @@ func (e *Engine) Stop() {
 		// 关闭 VPN = 一次完整的运行周期结束，启动错误随之失效。
 		clearStartError()
 		Infof("[ZT] engine STOPPED")
+		// 0.9.37：会话终点标记，与 `[boot] session start` 成对（前缀同样冻结）。
+		Infof("[boot] session end")
 	}
 }
 
@@ -642,17 +650,17 @@ func (e *Engine) teardown() {
 	}()
 	select {
 	case <-waitDone:
-		Infof("[ZT-TEARDOWN] 3/6 goroutines exited")
+		Infof("[ZT-TEARDOWN] 4/7 goroutines exited")
 	case <-time.After(3 * time.Second):
 		Warnf("[ZT-TEARDOWN] goroutines still inside the core after 3s — dumping stacks (self-deadlock?)")
 		// 只 dump 栈：此时可能有 goroutine 正持有 C 侧 node mutex，
 		// 再去取 peer 快照会把诊断自己也卡死。
 		diagDumpGoroutines("teardown-stuck")
 		<-waitDone
-		Infof("[ZT-TEARDOWN] 3/6 goroutines exited (late)")
+		Infof("[ZT-TEARDOWN] 4/7 goroutines exited (late)")
 	}
 	if e.node != nil {
-		Infof("[ZT-TEARDOWN] 4/6 releasing ZeroTier node")
+		Infof("[ZT-TEARDOWN] 5/7 releasing ZeroTier node")
 	}
 
 	e.mu.Lock()
@@ -836,6 +844,43 @@ func (e *Engine) logPeerPaths(stage string) {
 			p.Address, p.Role, p.LatencyMs, p.PathCount, p.PreferredPaths, lastRx))
 	}
 	Infof("[ZT-PEERS] %s (%d peers): %s", stage, len(snap.Peers), strings.Join(parts, " "))
+}
+
+// PeerRxDigest 给出一行「对端还在不在跟我们说话」的证据（T2 观测补丁，2026-11-28）。
+//
+// 为什么需要它：H2（CGNAT 映射已死，对端根本收不到我们的包）与 H3（两边都在等
+// 对方先发包）在手机侧看起来一样 —— 都是 dnat 冻结、wire rx 也归零。区别在于
+// **对端有没有在发**：LastReceiveAtMs 前进说明入向包还在进来（更像 H3：我们收到了
+// 却回不去 / 不去回），一直不前进说明连入向包都没有（更像 H2 的单向死亡）。
+// 这个信号现成（PeerSnapshot），不需要抓包，所以塞进 datapath 摘要和 soft reprobe
+// 行里，一场换网就能看方向。
+//
+// 只读：一次 C 侧快照，不触发任何探测、重试或路径变更。
+func (e *Engine) PeerRxDigest() string {
+	if e == nil {
+		return "unknown"
+	}
+	snap := e.PeerSnapshot()
+	if !snap.Known {
+		return "unknown"
+	}
+	now := time.Now().UnixMilli()
+	parts := make([]string, 0, len(snap.Peers))
+	for _, p := range snap.Peers {
+		if p.Role != "LEAF" {
+			continue
+		}
+		age := int64(-1)
+		if p.LastReceiveAtMs > 0 {
+			age = (now - p.LastReceiveAtMs) / 1000
+		}
+		parts = append(parts, fmt.Sprintf("%s(paths=%d,pref=%d,rx=%ds)",
+			p.Address, p.PathCount, p.PreferredPaths, age))
+	}
+	if len(parts) == 0 {
+		return "noleaf"
+	}
+	return strings.Join(parts, ",")
 }
 
 // Ready reports whether at least one usable ZT managed route exists.
@@ -1551,8 +1596,14 @@ func (e *Engine) RebuildSocket(reason string) error {
 	// 端口限制型 NAT，换网后 2 s 那次 ECHO 丢在过渡网络上就再没有第二次机会，只能
 	// 等 243 s 过期（2026-11-26 实机 4m11s 正是这个）。改成「软探测爆发 → 硬 reset 兜底」。
 	e.logPeerPaths("before-reprobe")
+	// T2 观测补丁：rebind 行必须带「绑到哪张网」（H1 的判据）。
+	// net= 来自 Kotlin 侧推上来的 PhysicalNetworkTracker 状态（ztNetState），
+	// 时序上 protectAndBind 刚在这次 rebind 里跑过，所以这一行描述的就是本次绑定；
+	// 精确到每一次 attempt 的记录在 app-diag.log 的 zt-bind 条目里（Kotlin 同步写）。
+	NoteRebind(gen)
 	e.startPathRecovery(gen)
-	Infof("[ZT-SOCKET] rebind gen=%d addr=%s fd=%d reason=%q", gen, conn.LocalAddr().String(), fd, reason)
+	Infof("[ZT-SOCKET] rebind gen=%d addr=%s fd=%d reason=%q %s peerRx=%s",
+		gen, conn.LocalAddr().String(), fd, reason, AppNetLine(), e.PeerRxDigest())
 	e.DiagSnapshot("socket-rebind")
 	return nil
 }
@@ -1600,8 +1651,8 @@ func (e *Engine) startPathRecovery(gen uint64) {
 			}
 			probes := int(C.flclashtier_zt_reprobe_peer_paths(0))
 			e.pathReprobes.Add(1)
-			Infof("[ZT-PATH] soft reprobe %d/%d gen=%d probes=%d (endpoint memory kept)",
-				attempt, pathReprobeAttempts, gen, probes)
+			Infof("[ZT-PATH] soft reprobe %d/%d gen=%d probes=%d peerRx=%s (endpoint memory kept)",
+				attempt, pathReprobeAttempts, gen, probes, e.PeerRxDigest())
 			if attempt < pathReprobeAttempts {
 				time.Sleep(pathReprobeInterval)
 			}

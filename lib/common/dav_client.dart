@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:dio/io.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +15,18 @@ class DAVClient {
 
   DAVClient(DAVProps dav) {
     client = newClient(dav.uri, user: dav.user, password: dav.password);
+    // VPN 运行时 lib/common/http.dart 的全局 HttpOverrides 会把所有 Dart 请求送进
+    // mihomo 的本地 HTTP 代理；mihomo 走物理网络、看不到 ZT 网段，访问 ZT 私网上的
+    // WebDAV（如 i3 192.168.196.81:18081）必定拿到 502 Bad Gateway。
+    // 这里强制 DIRECT：socket 不经代理也不 protect，流量进入自己的 TUN，由 Flow
+    // Router 按 ZT managed routes 分流；公网 WebDAV 照旧 TUN -> mihomo。
+    client.c.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () {
+        final httpClient = HttpClient();
+        httpClient.findProxy = (_) => 'DIRECT';
+        return httpClient;
+      },
+    );
     fileName = dav.fileName;
     client.setHeaders({'accept-charset': 'utf-8', 'Content-Type': 'text/xml'});
     client.setConnectTimeout(8000);
@@ -36,6 +50,23 @@ class DAVClient {
   Future<bool> backup(String localFilePath) async {
     await client.mkdir(root);
     await client.writeFromFile(localFilePath, backupFile);
+    return true;
+  }
+
+  /// 上传日志到 `<root>/logs/`（2026-12-03）。
+  ///
+  /// i3 侧 rclone combine 已加 `FlClashTier=/home/ximalu/inbox/flclashtier`，
+  /// 所以 `/FlClashTier/logs/x.log.gz` 会落在 i3 的 ~/inbox/flclashtier/logs/，
+  /// 由取件脚本每小时拉走。mkdir 对已存在目录会报错，忽略即可。
+  Future<bool> uploadLog(String localFilePath, String fileName) async {
+    final logsDir = '$root/logs';
+    try {
+      await client.mkdir(root);
+    } catch (_) {}
+    try {
+      await client.mkdir(logsDir);
+    } catch (_) {}
+    await client.writeFromFile(localFilePath, '$logsDir/$fileName');
     return true;
   }
 

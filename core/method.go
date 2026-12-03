@@ -280,6 +280,36 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 		}
 		handleClearEffect(profileId, response)
 		return
+	case ztNetStateMethod:
+		// Kotlin 侧（PhysicalNetworkTracker）推上来的换网/绑定观测（T2 观测补丁）。
+		// net=validated/losing 与 bindFailures 只有 Android 侧知道，Go 只负责存起来
+		// 拼进 datapath / rebind / [ZT-SWITCH] 摘要。纯观测，不影响任何判定。
+		args := struct {
+			Kind         string `json:"kind"`
+			Net          string `json:"net"`
+			Attempt      int    `json:"attempt"`
+			OK           bool   `json:"ok"`
+			BindFailures int    `json:"bindFailures"`
+			LastErr      string `json:"lastErr"`
+		}{}
+		if !decodeMethodArguments(call, response, &args) {
+			return
+		}
+		zerotier.NoteAppNetState(args.Kind, args.Net, args.Attempt, args.OK, args.BindFailures, args.LastErr)
+		response.success(true)
+		return
+	case ztEventMethod:
+		// Kotlin 推系统状态事件（#53 观测面 A/B）。Go 侧负责时间戳与落盘，
+		// 保证与 [ZT-SWITCH] / rebind 行同一个时钟、同一个文件。纯观测。
+		args := struct {
+			Msg string `json:"msg"`
+		}{}
+		if !decodeMethodArguments(call, response, &args) {
+			return
+		}
+		zerotier.NoteAppEvent(args.Msg)
+		response.success(true)
+		return
 	case getZeroTierStatusMethod:
 		response.success(zerotier.GetRuntimeStatus())
 		return

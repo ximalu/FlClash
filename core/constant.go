@@ -116,6 +116,13 @@ const (
 	getZeroTierStatusMethod        CoreMethod = "getZeroTierStatus"
 	rebuildZeroTierSocketMethod    CoreMethod = "rebuildZeroTierSocket"
 	restartZeroTierNodeMethod      CoreMethod = "restartZeroTierNode"
+	// ztNetState：Kotlin（PhysicalNetworkTracker）把「选中哪张网 + 绑定结果」推给
+	// Go 侧，只用于日志（T2 观测补丁，2026-11-28）。不参与任何判定。
+	ztNetStateMethod CoreMethod = "ztNetState"
+	// ztEvent：Kotlin 推系统状态事件（WiFi 射频开关 / 屏幕 / Doze），Go 只负责
+	// 打上与 zt-events 同一时钟的时间戳并落盘（#53 观测面 A/B，2026-12-01）。
+	// 语义 = “事件发生时刻”，不是“宏动作时刻”，也绝不参与任何判定。
+	ztEventMethod CoreMethod = "ztEvent"
 )
 
 type CoreMethod string

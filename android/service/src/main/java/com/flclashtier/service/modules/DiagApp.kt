@@ -18,6 +18,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * 应用/系统侧诊断快照（2026-11-24 用户要求：日志要能回答「当时手机是什么状态」）。
@@ -43,13 +44,34 @@ internal object DiagApp {
 
     private val lock = Any()
     private val tsFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
+
+    /**
+     * 0.9.37：app-diag 的 `t` 必须带显式时区偏移（`+08:00`）。
+     * 以前只写本地时间、无偏移，而 `zt-events.log` 行首是 UTC（`…Z`）—— 两套时间戳
+     * 对不齐就是换网时间线错位的源头（与 #34 同类）。偏移按设备时区实时计算，
+     * 不写死 +08:00，手机换时区时仍然正确。
+     */
+    private fun offsetSuffix(now: Date): String {
+        val offsetMin = TimeZone.getDefault().getOffset(now.time) / 60000
+        val abs = if (offsetMin < 0) -offsetMin else offsetMin
+        return String.format(
+            Locale.US,
+            "%c%02d:%02d",
+            if (offsetMin < 0) '-' else '+',
+            abs / 60,
+            abs % 60,
+        )
+    }
     private var handler: Handler? = null
     private var tick: Runnable? = null
 
-    fun dump(context: Context, tag: String) {
+    fun dump(context: Context, tag: String) = dump(context, tag, null)
+
+    /** 带自定义字段的快照（如地址筛选的三个计数）；note 会作为 JSON 的 note 字段落盘。 */
+    fun dump(context: Context, tag: String, note: String?) {
         try {
             val app = context.applicationContext
-            val line = build(app, tag)
+            val line = build(app, tag, note)
             synchronized(lock) { append(app, line) }
         } catch (_: Throwable) {
             // 诊断不能影响主流程
@@ -97,11 +119,12 @@ internal object DiagApp {
         file.appendText(line + "\n")
     }
 
-    private fun build(app: Context, tag: String): String {
+    private fun build(app: Context, tag: String, note: String?): String {
         val cm = app.getSystemService<ConnectivityManager>()
         val pm = app.getSystemService<PowerManager>()
         val sb = StringBuilder(512)
-        sb.append("{\"t\":\"").append(tsFormat.format(Date())).append('"')
+        val now = Date()
+        sb.append("{\"t\":\"").append(tsFormat.format(now)).append(offsetSuffix(now)).append('"')
         sb.append(",\"tag\":\"").append(tag).append('"')
         sb.append(",\"sdk\":").append(Build.VERSION.SDK_INT)
         sb.append(",\"uptimeMs\":").append(SystemClock.elapsedRealtime())
@@ -125,16 +148,29 @@ internal object DiagApp {
             }
         } catch (_: Throwable) {
         }
-        sb.append("]}")
-        val json = sb.toString()
+        sb.append(']')
         val zt = try {
             ztStateProvider?.invoke()
         } catch (_: Throwable) {
             null
         }
-        if (zt == null) return json
-        // 在收尾的 '}' 前插入 zt 段
-        return json.dropLast(1) + ",\"zt\":" + zt + "}"
+        if (zt != null) sb.append(",\"zt\":").append(zt)
+        if (!note.isNullOrEmpty()) sb.append(",\"note\":\"").append(escapeJson(note)).append('"')
+        sb.append('}')
+        return sb.toString()
+    }
+
+    private fun escapeJson(s: String): String {
+        val out = StringBuilder(s.length + 16)
+        for (c in s) {
+            when (c) {
+                '\\' -> out.append("\\\\")
+                '"' -> out.append("\\\"")
+                '\n', '\r' -> out.append(' ')
+                else -> out.append(c)
+            }
+        }
+        return out.toString()
     }
 
     private fun describeNetwork(cm: ConnectivityManager?, network: Network?): String {

@@ -196,10 +196,20 @@ func (f *flowRouter) tickLoop() {
 // 每包一条 Info 会把帧消费路径拖慢，这才是应该看的可观测数据：
 // 哪个阶段在丢、丢了多少。
 func (f *flowRouter) logDataPathStats(now time.Time) {
-	if !lastStatsAt.IsZero() && now.Sub(lastStatsAt) < 10*time.Second {
+	// 换网观测窗口（T2 观测补丁，2026-11-28）：窗口内 1 s 一行，平时 10 s 一行。
+	// 旧指标 10 s 一行，历史上那些「8 秒恢复」全在分辨率之下 —— 要判「省了几秒」
+	// 就必须在换网后按秒采样。窗口只改采样节奏，不改任何判定。
+	inSwitch := zerotier.InSwitchWindow(now)
+	minGap := 10 * time.Second
+	if inSwitch {
+		minGap = time.Second
+	}
+	if !lastStatsAt.IsZero() && now.Sub(lastStatsAt) < minGap {
 		return
 	}
 	st := f.adapter.Stats()
+	// 推进换网场次摘要（首个 dnat 增量 / 窗口到期），一场换网只写一行 [ZT-SWITCH]。
+	zerotier.SwitchSummaryTick(now, st.Snat, st.Dnat)
 	fd, ok, ea, en, ot := f.eng.DataPathCounters()
 	var tw TunWriteStats
 	if f.writer != nil {
@@ -219,18 +229,20 @@ func (f *flowRouter) logDataPathStats(now time.Time) {
 		f.eng.FramesDropped(), tw.OK, tw.RetryOK, tw.Failed, tw.DroppedFull,
 		tw.EIO, tw.EAGAIN, tw.ENOBUFS, tw.EBADF, tw.Other, ok, ea + en + ot,
 		rxP, rxB, pOK, pErr, uint64(snapStatus), uint64(routeCount), cfgRev}
-	if cur == lastStatsVals {
+	// 窗口内即使计数完全未变也照打：dnat 冻结本身就是证据（「一直没恢复」），
+	// 旧实现在这种情况下根本不输出，事后只能看到 10 s 分辨率的一条直线。
+	if cur == lastStatsVals && !inSwitch {
 		return
 	}
 	lastStatsVals = cur
 	lastStatsAt = now
 	rcv, snd := zerotier.UDPSocketBuffers()
-	logDataPathf("[ZT] datapath wire rx=%dp/%dB proc=%dok/%de | frames rx=%d snat=%d dnat=%d frag4=%d drop6=%d mss=%d | qdrop C=%d Go=%d | tun ok=%d retryOk=%d fail=%d full=%d gen=%d | tunerr eio=%d eagain=%d enobufs=%d ebadf=%d other=%d | wire tx ok=%d err=%d eagain=%d enobufs=%d other=%d | ubuf rcv=%d snd=%d | zt st=%d routes=%d rev=%d",
+	logDataPathf("[ZT] datapath wire rx=%dp/%dB proc=%dok/%de | frames rx=%d snat=%d dnat=%d frag4=%d drop6=%d mss=%d | qdrop C=%d Go=%d | tun ok=%d retryOk=%d fail=%d full=%d gen=%d | tunerr eio=%d eagain=%d enobufs=%d ebadf=%d other=%d | wire tx ok=%d err=%d eagain=%d enobufs=%d other=%d | ubuf rcv=%d snd=%d | zt st=%d routes=%d rev=%d | phys %s | peerRx %s",
 		rxP, rxB, pOK, pErr,
 		st.FramesRx, st.Snat, st.Dnat, st.Fragmented4, st.Dropped6, st.MssClamped, fd, f.eng.FramesDropped(),
 		tw.OK, tw.RetryOK, tw.Failed, tw.DroppedFull, tw.Gen,
 		tw.EIO, tw.EAGAIN, tw.ENOBUFS, tw.EBADF, tw.Other, ok, ea+en+ot, ea, en, ot, rcv, snd,
-		snapStatus, routeCount, cfgRev)
+		snapStatus, routeCount, cfgRev, zerotier.AppNetLine(), f.eng.PeerRxDigest())
 }
 
 // writeTUN 是 adapter 的 Out 回调（ZT 入站 IP 包写回 TUN）。

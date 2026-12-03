@@ -122,35 +122,33 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
     /// 而反推要求**已经有包进出**。不告诉它本机有 v6 地址，它就永远只往 v4 走 ——
     /// 而蜂窝的 v4 是 CGNAT（打洞 3 分钟级），v6 本该是秒级直连。
     ///
-    /// 只报 global unicast：排除 loopback、link-local（fe80::）与 ULA（fc00::/7）——
-    /// fe80:: 给出去只会让 core 去试一条不可能通的路径。
+    /// 过滤规则见 [LocalAddrPolicy]：只排除 core 判为不可用于 path 的类型
+    /// （loopback / link-local / multicast / 废弃的 v6 site-local）；
+    /// 私有 IPv4、CGNAT(100.64/10)、ULA、全球单播全部保留。
+    /// 2026-11-28 之前用 !isSiteLocalAddress —— 它在 IPv4 上就是 RFC1918，
+    /// 把 192.168.x / 10.x 全丢了（现场日志 114/114 次 v4=0）。
     @Synchronized
     private fun updateLocalAddrs() {
-        val addrs = networkInfos.asSequence()
+        val discovered = networkInfos.asSequence()
             .minByOrNull(::networkPriority)
             ?.value
             ?.addrs
             .orEmpty()
-            .filter { addr ->
-                val ula = addr is Inet6Address && (addr.address[0].toInt() and 0xfe) == 0xfc
-                !addr.isLoopbackAddress &&
-                    !addr.isLinkLocalAddress &&
-                    !addr.isSiteLocalAddress &&
-                    !ula
-            }
-            .map { addr -> addr.hostAddress ?: return@map "" }
-            .filter { it.isNotEmpty() }
-            .distinct()
+        val sel = LocalAddrPolicy.select(discovered)
+        val addrs = sel.keep
         if (addrs == currentLocalAddrs) {
             return
         }
         currentLocalAddrs = addrs
-        val payload = addrs.joinToString(",")
-        // 诊断：这条 dump 里 nets[].addrs/hasIpv6 会直接告诉我们当时每张网络有没有 v6。
-        DiagApp.dump(service, "zt-local-addrs")
+        val payload = sel.payload
+        // stage 1: discovered -> filtered -> to-be-registered (note has all three counts)
+        DiagApp.dump(service, "zt-local-addrs", sel.note())
         Core.invokeMethod(
             "{\"id\":\"zt-local-addrs\",\"method\":\"setZtLocalAddresses\",\"arguments\":\"$payload\"}",
-        ) {}
+        ) { result ->
+            // stage 1 result: how many the core actually accepted (zt-events.log has per-addr detail)
+            DiagApp.dump(service, "zt-local-addrs-ack", "core=$result payload=$payload")
+        }
     }
 
     override fun stop() {

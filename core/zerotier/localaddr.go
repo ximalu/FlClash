@@ -8,6 +8,7 @@ package zerotier
 import "C"
 
 import (
+	"fmt"
 	"net/netip"
 	"strings"
 	"sync"
@@ -65,24 +66,47 @@ func applyLocalInterfaceAddresses(addrs []netip.Addr) int {
 		return 0
 	}
 	v4, v6 := 0, 0
+	att4, att6 := 0, 0
+	var notAdded []string
+	var failed []string
 	for _, ip := range addrs {
 		switch {
 		case ip.Is4():
+			att4++
 			b := ip.As4()
-			if rc := int(C.flclashtier_zt_add_local_interface_address(4, (*C.uint8_t)(unsafe.Pointer(&b[0])))); rc == 0 {
+			rc := int(C.flclashtier_zt_add_local_interface_address(4, (*C.uint8_t)(unsafe.Pointer(&b[0]))))
+			switch rc {
+			case 0:
 				v4++
+			case 1:
+				notAdded = append(notAdded, ip.String())
+			default:
+				failed = append(failed, fmt.Sprintf("%s(rc=%d)", ip, rc))
 			}
 		case ip.Is6():
+			att6++
 			b := ip.As16()
-			if rc := int(C.flclashtier_zt_add_local_interface_address(6, (*C.uint8_t)(unsafe.Pointer(&b[0])))); rc == 0 {
+			rc := int(C.flclashtier_zt_add_local_interface_address(6, (*C.uint8_t)(unsafe.Pointer(&b[0]))))
+			switch rc {
+			case 0:
 				v6++
+			case 1:
+				notAdded = append(notAdded, ip.String())
+			default:
+				failed = append(failed, fmt.Sprintf("%s(rc=%d)", ip, rc))
 			}
 		}
 	}
-	if v4+v6 > 0 {
-		// hasIpv6 一看就知道：>0 = 当前网络可用 v6，这正是“蜂窝优先 v6”要的证据。
-		Infof("[ZT-NET] local addresses registered: v4=%d v6=%d (hasIpv6=%t) list=%q",
-			v4, v6, v6 > 0, joinAddrs(addrs))
+	if att4+att6 > 0 {
+		// v4/v6 = 本次新增成功；not_added = 已存在或 core 拒绝；failed = 调用错误。
+		// 三个数一起打，才能分清「没发现」「没新增」「core 不认」。
+		if v4+v6 > 0 {
+			Infof("[ZT-NET] local addresses registered: v4=%d v6=%d (hasIpv6=%t) list=%q attempted_v4=%d attempted_v6=%d not_added=%q failed=%q",
+				v4, v6, v6 > 0, joinAddrs(addrs), att4, att6, strings.Join(notAdded, " "), strings.Join(failed, " "))
+		} else {
+			Warnf("[ZT-NET] local addresses unchanged/rejected: attempted_v4=%d attempted_v6=%d not_added=%q failed=%q",
+				att4, att6, strings.Join(notAdded, " "), strings.Join(failed, " "))
+		}
 	}
 	return v4 + v6
 }

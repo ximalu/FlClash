@@ -13,12 +13,14 @@ package zerotier
 // 不受任何 UI 开关与日志等级影响 —— 证据不能被开关毁掉（设置项副标题已写明）。
 // 量级：ZT 事件约 570 行/小时，4 MiB 约装 2.5 天，加 .1 共约 5 天。
 //
-// 行格式：2026-11-27 20:15:03 [warn] [ZT] node restarted (...)
-// 时间戳是 App 本地时间（CST），与 datapath 段的 UTC 不同，别混用。
+// 行格式：2026-11-27 12:15:03Z [warn] [ZT] node restarted (...)
+// 行首时间带显式时区偏移。Go 进程（Android）的 time.Local 就是 UTC，所以实际
+// 看到的是 `…Z`；把偏移写进格式里，读日志的人不必再靠注释猜（#34）。
 
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -26,6 +28,10 @@ import (
 const (
 	ztEventFileName = "zt-events.log"
 	ztEventMaxBytes = 4 << 20 // 4 MiB 滚动，保留一份 .1
+
+	// ztEventTimeLayout 行首时间：日期 + 时间 + 显式时区偏移。
+	// UTC 下渲染成 `2026-11-27 12:15:03Z`，一眼能看出是 UTC 而不是本地时间。
+	ztEventTimeLayout = "2006-01-02 15:04:05Z07:00"
 )
 
 var (
@@ -48,6 +54,31 @@ func ZtEventLogPath() string {
 	ztEventMu.Lock()
 	defer ztEventMu.Unlock()
 	return ztEventPath
+}
+
+// ztEventLine 渲染一行事件日志。抽成纯函数，测试才能用固定时间断言格式（#34）。
+func ztEventLine(now time.Time, level, msg string) string {
+	return now.Format(ztEventTimeLayout) + " [" + level + "] " + msg + "\n"
+}
+
+// NoteAppEvent 记录一条来自 Android 侧的系统状态事件（#53 观测面 A/B，2026-12-01）。
+//
+// 为什么由 App 自己记、而不靠宏回执/网络回执：换网实验的被测变量就是「对端是否可达」，
+// 任何走网络的回执都会在链路坏的时候丢失（幸存者偏差）；本地事件不受影响，而且时间戳
+// 与 [ZT-SWITCH] / rebind / datapath 同源（time.Now），可直接按时间对齐。
+//
+// 只做清洗（去换行、限长 200 B），空消息直接丢弃；绝不参与任何判定。
+func NoteAppEvent(msg string) {
+	msg = strings.ReplaceAll(msg, "\n", " ")
+	msg = strings.ReplaceAll(msg, "\r", " ")
+	msg = strings.TrimSpace(msg)
+	if msg == "" {
+		return
+	}
+	if len(msg) > 200 {
+		msg = msg[:200]
+	}
+	ZtEventRecord("info", msg)
 }
 
 // ZtEventRecord 追加一行 ZT 事件。失败仅静默降级，绝不影响数据面。
@@ -75,7 +106,7 @@ func ZtEventRecord(level, msg string) {
 		}
 		ztEventFile, ztEventPath = f, path
 	}
-	line := time.Now().Format("2006-01-02 15:04:05") + " [" + level + "] " + msg + "\n"
+	line := ztEventLine(time.Now(), level, msg)
 	if ztEventSize+int64(len(line)) > ztEventMaxBytes {
 		_ = ztEventFile.Close()
 		ztEventFile = nil
