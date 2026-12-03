@@ -125,6 +125,12 @@ type Engine struct {
 	// restarting 防止并发重建「整个 ZT Node」（比换 socket 更重的一档）。
 	restarting atomic.Bool
 
+	// transition 是当前这一次生命周期转换（初次启动 / node 重建）的完成信号。
+	// 契约：由开启转换的一方在持有 lifecycleMu 时创建，结束时（成功或失败）关闭；
+	// 等待者只持有自己读到的那一代，不回头再读 e.transition——否则旧一代的 close
+	// 会唤醒新一代的等待者，那就是新的竞态（台账 #80）。
+	transition *transition
+
 	// lifecycleMu 串行化 Stop 与 RestartNode：两者都在拆 node / socket，
 	// 交错执行会让 node_delete 与 node_new 撞在一起（C wrapper 的 node 是
 	// 全局单例，交错 = use-after-free）。
@@ -260,6 +266,10 @@ var (
 	globalEngineMu sync.Mutex
 	globalEngine   *Engine // non-nil while an Engine exists (any state)
 	globalDone     chan struct{}
+
+	// globalLifecycleMu 串行化「创建新 Engine」与 Stop/RestartNode。
+	// 锁序固定：globalLifecycleMu → e.lifecycleMu → (e.mu / globalEngineMu)。
+	globalLifecycleMu sync.Mutex
 )
 
 // currentEngine returns the active Engine under the global lock.
@@ -334,77 +344,209 @@ func WaitEngineStopped(timeout time.Duration) bool {
 	}
 }
 
+const (
+	// lifecycleWaitTimeout 是「单次等待」的上限，不是整个 StartEngine 调用的总超时。
+	lifecycleWaitTimeout = 5 * time.Second
+	// lifecycleTotalBudget 是整次 StartEngine 等待的总预算。轮数 × 单次上限只是
+	// 理论上界（16 × 5 s ≈ 80 s），不能当成调用方（TUN 启动）能承受的时间；
+	// 预算耗尽就明确失败，让调用方按自己的策略重试。
+	lifecycleTotalBudget = 15 * time.Second
+	// startEngineMaxRounds 限制「等待后重新判定」的轮数：病态时序下不无限重试，
+	// 也不新建第二个引擎。
+	startEngineMaxRounds = 16
+)
+
+var (
+	errLifecycleTimeout = errors.New("zt lifecycle: transition did not finish within 5s")
+	errLifecycleBusy    = errors.New("zt lifecycle: engine state kept changing; caller must retry")
+)
+
+// transition 表示一次生命周期转换（初次启动或 node 重建）的完成信号。
+type transition struct {
+	done chan struct{}
+	once sync.Once
+}
+
+func (t *transition) close() {
+	if t != nil {
+		t.once.Do(func() { close(t.done) })
+	}
+}
+
+func (e *Engine) beginTransition() *transition {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	t := &transition{done: make(chan struct{})}
+	e.transition = t
+	return t
+}
+
+func (e *Engine) endTransition(t *transition) { t.close() }
+
+func (e *Engine) currentTransition() *transition {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.transition
+}
+
 // StartEngine creates the node, binds+protects the UDP socket, starts the
 // driver loops and joins the configured network.
 //
-// protect is the Android VpnService.protect wrapper (may be nil on Linux
-// test hosts). homeDir is the app files dir used for identity persistence.
-//
-// Lifecycle guarantees:
-//   - If an Engine is RUNNING, StartEngine returns it (idempotent, no new
-//     Node/socket/goroutines).
-//   - If an Engine is STARTING, StartEngine waits for it and returns it.
-//   - If an Engine is STOPPING, StartEngine waits for full STOPPED then
-//     creates a fresh Engine.
-//   - Binding the configured port is mandatory: a bind failure is retried
-//     bindRetries times, then StartEngine FAILS. It never silently falls
-//     back to a random port.
+// 生命周期契约（R-1 修复，2026-12-03，见台账 #80）：
+//   - 任意时刻最多一个 Engine 持有进程级 C 资源；对象存在即视为有效 owner，
+//     **不再把 STOPPED 当成「陈旧槽位」而另建新引擎**。
+//   - RUNNING → 幂等返回；STARTING/STOPPING/重建中 → 有界等待后**重新判定**，
+//     绝不直接返回等待前的对象。
+//   - 单次等待 ≤ lifecycleWaitTimeout(5 s)，整次调用另有 lifecycleTotalBudget
+//     (15 s) 总预算；任一用尽都返回明确错误——不新建引擎，也不返回可能已失去
+//     owner 身份的对象（16 轮 × 5 s 只是理论上界，不是给调用方的时间预算）。
+//   - 只有槽位为空才创建，创建段持 lifecycleMu（与 Stop/RestartNode 串行），
+//     锁顺序固定 lifecycleMu → globalEngineMu。
 func StartEngine(cfg Config, protect func(int) bool, homeDir string) (*Engine, error) {
-	// Fast path: an engine is already running — return it as-is.
-	globalEngineMu.Lock()
-	if globalEngine != nil {
-		switch globalEngine.getState() {
-		case StateRunning:
-			e := globalEngine
-			globalEngineMu.Unlock()
-			// 2026-11-24 现场：VpnService 重启后是**新实例**，旧 protect 回调
-			// 已经失效（protect(fd) 恒 false）。引擎是长命的，回调必须跟着换，
-			// 否则用户每关开一次 VPN，之后所有 socket/节点重建都会 fail closed
-			// —— 日志表现就是 "protect(fd=...) failed: socket would loop back
-			// into our own TUN"，引擎变成僵尸，只能杀进程。
-			e.setProtectFn(protect)
-			return e, nil
-		case StateStarting:
-			// Concurrent start in progress: wait for it to finish, then
-			// return the winner (it will be RUNNING by then or we failed).
-			done := globalDone
-			globalEngineMu.Unlock()
-			if done != nil {
-				<-done
-			}
-			return StartEngine(cfg, protect, homeDir)
-		case StateStopping:
-			// A stop is in flight: wait for full teardown, then build fresh.
-			done := globalDone
-			globalEngineMu.Unlock()
-			if done != nil {
-				<-done
-			}
-			return StartEngine(cfg, protect, homeDir)
+	deadline := time.Now().Add(lifecycleTotalBudget)
+	for round := 0; round < startEngineMaxRounds; round++ {
+		if time.Now().After(deadline) {
+			break // 总预算耗尽：走下面的最后验证，不新建引擎
 		}
-	}
-	// No active engine (or stale STOPPED slot): build a new one.
-	e := &Engine{
-		cfg:        cfg,
-		homeDir:    homeDir,
-		state:      StateStarting,
-		stopCh:     make(chan struct{}),
-		routes:     NewRouteTable(),
-		lastRoutes: NewRouteTable(),
-		frames:     make(chan Frame, frameChannelCap),
-	}
-	setGlobalEngine(e)
-	globalEngineMu.Unlock()
+		globalEngineMu.Lock()
+		eng := globalEngine
+		slotDone := globalDone
+		var state EngineState
+		var trans *transition
+		if eng != nil {
+			state = eng.getState()
+			trans = eng.currentTransition()
+		}
+		globalEngineMu.Unlock()
 
-	if err := e.start(cfg, protect, homeDir); err != nil {
-		recordStartError(err)
-		e.abort(err)
-		return nil, err
+		if eng == nil {
+			globalLifecycleMu.Lock()
+			globalEngineMu.Lock()
+			if globalEngine != nil {
+				// 抢锁期间别人建好了：回到循环顶部重新验证。
+				globalEngineMu.Unlock()
+				globalLifecycleMu.Unlock()
+				continue
+			}
+			e := &Engine{
+				cfg:        cfg,
+				homeDir:    homeDir,
+				state:      StateStarting,
+				stopCh:     make(chan struct{}),
+				routes:     NewRouteTable(),
+				lastRoutes: NewRouteTable(),
+				frames:     make(chan Frame, frameChannelCap),
+			}
+			// 先装转换信号再公布槽位：否则并发的 StartEngine 会读到
+			// state=STARTING 而 transition=nil，退到 slotDone 上等一个「启动成功
+			// 也不关闭」的通道（只能 5 s 超时，调用方退回 pump，丢掉 ZT 出口）。
+			ch := e.beginTransition()
+			setGlobalEngine(e)
+			globalEngineMu.Unlock()
+			err := e.start(cfg, protect, homeDir)
+			if err != nil {
+				recordStartError(err)
+				// 先落到终态（node 已删、槽位已清）再唤醒等待者：反过来的话
+				// 等待者会在一代已关闭的转换上反复重新判定，白烧轮数。
+				e.abort(err)
+				e.endTransition(ch)
+				globalLifecycleMu.Unlock()
+				return nil, err
+			}
+			clearStartError()
+			e.setState(StateRunning)
+			e.endTransition(ch)
+			globalLifecycleMu.Unlock()
+			Infof("[ZT] engine RUNNING (node=%010x port=%d)", e.nodeAddress(), e.boundPort())
+			return e, nil
+		}
+
+		switch state {
+		case StateRunning:
+			// 唯一有效 owner：幂等返回（只刷新 protect 回调）。
+			eng.setProtectFn(protect)
+			return eng, nil
+		case StateStarting:
+			if trans == nil {
+				// 防御性分支（转换信号已先于槽位公布，正常不可达）：
+				// slotDone 在启动成功时不会关闭，等它只会白等一个超时。
+				time.Sleep(time.Millisecond)
+				continue
+			}
+			if err := waitLifecycle(trans.done, deadline); err != nil {
+				return nil, err
+			}
+		case StateStopping:
+			if eng.restarting.Load() {
+				if err := waitLifecycle(transitionDone(trans, slotDone), deadline); err != nil {
+					return nil, err
+				}
+			} else if err := waitLifecycle(slotDone, deadline); err != nil {
+				return nil, err
+			}
+		case StateStopped:
+			if eng.restarting.Load() {
+				if trans == nil {
+					return nil, errLifecycleBusy
+				}
+				if err := waitLifecycle(trans.done, deadline); err != nil {
+					return nil, err
+				}
+			} else if err := waitLifecycle(slotDone, deadline); err != nil {
+				// teardown 已完成但槽位未清（Stop 收尾阶段）：等这一代释放。
+				return nil, err
+			}
+		default:
+			return nil, errLifecycleBusy
+		}
+		// 等待结束只代表「某个生命周期事件结束了」，对象身份必须回到顶部重新验证。
 	}
-	clearStartError()
-	e.setState(StateRunning)
-	Infof("[ZT] engine RUNNING (node=%010x port=%d)", e.nodeAddress(), e.boundPort())
-	return e, nil
+	// 轮数/总预算耗尽：最后再验证一次 owner。若此刻已是干净的 RUNNING，返回它；
+	// 否则明确失败让调用方重试——**绝不在这里新建第二个引擎**。
+	globalEngineMu.Lock()
+	eng := globalEngine
+	globalEngineMu.Unlock()
+	if eng != nil && eng.getState() == StateRunning {
+		eng.setProtectFn(protect)
+		return eng, nil
+	}
+	return nil, errLifecycleBusy
+}
+
+// transitionDone 选这一次等待该盯哪一代通道：转换中盯转换，拆除中盯槽位释放。
+func transitionDone(t *transition, slotDone chan struct{}) chan struct{} {
+	if t != nil {
+		return t.done
+	}
+	return slotDone
+}
+
+// waitLifecycle 等待 ch 关闭，同时受两个上界约束：单次 ≤ lifecycleWaitTimeout、
+// 整次调用 ≤ deadline（lifecycleTotalBudget）。任一上界用尽都返回错误。
+func waitLifecycle(ch chan struct{}, deadline time.Time) error {
+	d := time.Until(deadline)
+	if d <= 0 {
+		return errLifecycleBusy
+	}
+	if d > lifecycleWaitTimeout {
+		d = lifecycleWaitTimeout
+	}
+	return waitBounded(ch, d)
+}
+
+// waitBounded 有界等待；ch 为 nil 视为无法等待（调用方应立刻返回错误）。
+func waitBounded(ch chan struct{}, d time.Duration) error {
+	if ch == nil {
+		return errLifecycleBusy
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ch:
+		return nil
+	case <-timer.C:
+		return errLifecycleTimeout
+	}
 }
 
 // start performs the actual bring-up. On any error the caller must call
@@ -585,6 +727,8 @@ func (e *Engine) abort(startErr error) {
 // 「关 VPN」和「换网僵死后重建 node」必须用同一套顺序，否则两条路径迟早
 // 各自演化出不同的竞态。
 func (e *Engine) Stop() {
+	globalLifecycleMu.Lock()
+	defer globalLifecycleMu.Unlock()
 	e.lifecycleMu.Lock()
 	defer e.lifecycleMu.Unlock()
 
@@ -703,12 +847,17 @@ func (e *Engine) RestartNode(reason string) error {
 	}
 	defer e.restarting.Store(false)
 
+	globalLifecycleMu.Lock()
+	defer globalLifecycleMu.Unlock()
 	e.lifecycleMu.Lock()
 	defer e.lifecycleMu.Unlock()
 
 	if e.getState() == StateStopped {
 		return errors.New("engine stopped")
 	}
+
+	tr := e.beginTransition()
+	defer e.endTransition(tr)
 	cfg, protect, homeDir := e.cfg, e.protectFn, e.homeDir
 
 	Warnf("[ZT] restarting ZeroTier node (reason %q): socket rebuild alone did not restore frames", reason)
