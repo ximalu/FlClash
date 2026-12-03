@@ -579,6 +579,15 @@ Future<String> _backupTask<T>(
   if (await ztIdentityFile.exists()) {
     await encoder.addFile(ztIdentityFile, ztIdentityFileName);
   }
+  // ZeroTier 网络配置（#78）：network.json = 出口开关意图，zerotier.json = Network ID 等。
+  // 不带的话，恢复到新安装 / `.dev` 包后 ZT 页 Network ID 为空、状态恒「已停止」，
+  // 必须手动重填再重启 VPN。旧备份没有这两个文件 → 恢复时保持现状即可。
+  for (final name in const ['network.json', 'zerotier.json']) {
+    final ztConfigFile = File(join(await appPath.homeDirPath, name));
+    if (await ztConfigFile.exists()) {
+      await encoder.addFile(ztConfigFile, name);
+    }
+  }
   // UI 布局（ui.json）：丢了只回落内置布局，不影响功能；顺手带上免得重导。
   final uiSchemaFile = File(join(await appPath.homeDirPath, 'ui.json'));
   if (await uiSchemaFile.exists()) {
@@ -670,10 +679,20 @@ Future<MigrationData> _restoreTask(RootIsolateToken token) async {
       VM2(restoredIdentity.path, join(homeDirPath, ztIdentityFileName)),
     );
   }
+  // ZeroTier 网络配置（#78）：旧备份里没有这两个文件，存在就写回；
+  // 写回后要重启 VPN（StartEngine 时才读）才会生效。
+  final ztConfigMigration = <VM2<String, String>>[];
+  for (final name in const ['network.json', 'zerotier.json']) {
+    final restored = File(join(restoreDirPath, name));
+    if (await restored.exists()) {
+      ztConfigMigration.add(VM2(restored.path, join(homeDirPath, name)));
+    }
+  }
   await _copyWithMapList([
     ...profilesMigration,
     ...scriptsMigration,
     ...identityMigration,
+    ...ztConfigMigration,
   ]);
   migrationData = migrationData.copyWith(
     profiles: profiles,
