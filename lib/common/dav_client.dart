@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' as io;
 
 import 'package:dio/io.dart';
 import 'package:fl_clash/common/common.dart';
@@ -22,7 +22,7 @@ class DAVClient {
     // Router 按 ZT managed routes 分流；公网 WebDAV 照旧 TUN -> mihomo。
     client.c.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
-        final httpClient = HttpClient();
+        final httpClient = io.HttpClient();
         httpClient.findProxy = (_) => 'DIRECT';
         return httpClient;
       },
@@ -66,7 +66,18 @@ class DAVClient {
     try {
       await client.mkdir(logsDir);
     } catch (_) {}
-    await client.writeFromFile(localFilePath, '$logsDir/$fileName');
+    final remotePath = '$logsDir/$fileName';
+    await client.writeFromFile(localFilePath, remotePath);
+    // 回读校验（#79）：调用方要靠这个结果决定「本机日志能不能清」，
+    // 所以不能只看 PUT 有没有抛异常 —— 远端真的存在且字节数一致才算已存档。
+    final remote = await client.readProps(remotePath);
+    final localSize = await io.File(localFilePath).length();
+    final remoteSize = remote.size;
+    if (remoteSize != null && remoteSize != localSize) {
+      throw StateError(
+        'remote "$remotePath" size $remoteSize != local $localSize',
+      );
+    }
     return true;
   }
 

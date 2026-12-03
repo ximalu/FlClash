@@ -129,26 +129,51 @@ class _LogsViewState extends ConsumerState<LogsView> {
     for (final aux in auxLogs) {
       logString += '\n\n===== ${aux.title} =====\n${aux.text}';
     }
-    final tempFilePath = await appPath.tempFilePath;
-    final plain = File(tempFilePath);
+    // 导出的完整包写在 App 私有 logs/export/（持久目录，不是 tmp）：
+    // 即使保存到本地或上传 WebDAV 失败，这份文件仍留在手机上，可以再导一次；
+    // 也正因为它在，「清空滚动日志」不会让数据消失（#79）。
+    final home = await appPath.homeDirPath;
+    final exportDir = Directory('$home/logs/export');
+    await exportDir.create(recursive: true);
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}${two(now.month)}${two(now.day)}'
+        '_${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    final plain = File('${exportDir.path}/.FlClashTier_$stamp.log');
     await plain.safeWriteAsString(logString);
     // 2026-12-03：导出即压缩。日志是纯文本，实测 18.9 MB → 1.2 MB（≈16:1），
     // 上传时这是整条链路最慢的一步。流式压缩，不把 19 MB 整个读进内存。
-    final gzFile = File('$tempFilePath.gz');
+    final gzFile = File('${exportDir.path}/FlClashTier_$stamp.log.gz');
     if (await gzFile.exists()) {
       await gzFile.safeDelete();
     }
     await plain.openRead().transform(gzip.encoder).pipe(gzFile.openWrite());
     await plain.safeDelete();
+    await _pruneExportDir(exportDir);
     return gzFile;
+  }
+
+  /// 导出包只留最近 10 份（约 10–15 MB），更旧的自动删除。
+  Future<void> _pruneExportDir(Directory dir) async {
+    try {
+      final gzs = (await dir.list().toList())
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.log.gz'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+      while (gzs.length > 10) {
+        await gzs.removeAt(0).safeDelete();
+      }
+    } catch (_) {}
   }
 
   Future<void> _handleExport() async {
     final appLocalizations = context.appLocalizations;
     final res = await globalState.safeRun<bool>(() async {
       final file = await _buildExportFile();
-      return await picker.saveFileWithPath('${utils.logFile}.gz', file.path) !=
-          null;
+      final bytes = await file.readAsBytes();
+      return await picker.saveFile('${utils.logFile}.gz', bytes) != null;
     }, title: appLocalizations.exportLogs);
     if (res != true || !mounted) return;
     // 2026-12-03：成功后不再弹需要点「确定」的模态框（系统保存框已确认过一次），
