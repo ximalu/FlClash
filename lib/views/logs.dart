@@ -151,11 +151,11 @@ class _LogsViewState extends ConsumerState<LogsView> {
           null;
     }, title: appLocalizations.exportLogs);
     if (res != true || !mounted) return;
-    // 导出成功（文件已落盘）后清空本机日志，下一次导出只含新增内容（#79）。
-    unawaited(coreController.resetLogs());
     // 2026-12-03：成功后不再弹需要点「确定」的模态框（系统保存框已确认过一次），
     // 改用底部状态条，自动消失。
     context.showNotifier(appLocalizations.exportSuccess);
+    // 提示之后才清空本机日志，下一次导出只含新增内容（#79）。
+    unawaited(coreController.resetLogs());
   }
 
   /// 导出并直接上传到备份里配置的 WebDAV（i3: /FlClashTier/logs/<文件名>.log.gz）。
@@ -180,11 +180,12 @@ class _LogsViewState extends ConsumerState<LogsView> {
     try {
       final file = await _buildExportFile();
       await DAVClient(dav).uploadLog(file.path, _remoteLogName());
-      // 上传成功（对端已收到）后清空本机日志，下一次导出只含新增内容（#79）。
-      unawaited(coreController.resetLogs());
       closeDialog();
       if (!mounted) return;
       context.showNotifier(appLocalizations.uploadSuccess);
+      // 先提示上传成功，再清空本机日志（#79）：提示与清空分开，避免清理失败时
+      // 用户看到「已清空」却不知道对端到底有没有收到。
+      unawaited(coreController.resetLogs());
     } catch (e) {
       closeDialog();
       if (!mounted) return;
