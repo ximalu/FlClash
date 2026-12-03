@@ -177,7 +177,9 @@ Future<NetworkIntent> _loadIntent() async {
         }
         final lastEnabledExit = _readString(json, 'lastEnabledExit');
         return NetworkIntent(
-          mihomoEnabled: _readBool(json['mihomo'], 'enabled', true),
+          // mihomo 永远启用（底座）；旧文件里可能残留过 false，读时纠正，
+          // 否则 hasAnyExit 会误判成「两个出口都关」而拒绝启动 VPN。
+          mihomoEnabled: true,
           zerotierEnabled: await _readZeroTierEnabled(),
           probes: probes,
           restoreOnLaunch: _readBool(
@@ -472,14 +474,18 @@ class NetworkStateController extends Notifier<NetworkState> {
     required bool zerotier,
     required bool enabled,
   }) async {
-    if (zerotier) {
-      await coreController.setZeroTierConfig(enabled: enabled);
+    if (!zerotier) {
+      // mihomo 没有独立开关（它是 TUN 底座，随 VPN 起停）；不写意图，
+      // 免得多造一个没有消费者的假开关。
+      return;
     }
+    // 组网：写 core 真正读的 zerotier.json.enabled；运行中拨 = 下次启动生效。
+    await coreController.setZeroTierConfig(enabled: enabled);
     final intent = _intent ??= await _loadIntent();
     _intent = intent.copyWith(
-      mihomoEnabled: zerotier ? null : enabled,
-      zerotierEnabled: zerotier ? enabled : null,
-      lastEnabledExit: enabled ? (zerotier ? 'zerotier' : 'mihomo') : null,
+      mihomoEnabled: null,
+      zerotierEnabled: enabled,
+      lastEnabledExit: enabled ? 'zerotier' : null,
     );
     final file = await _homeFile(_networkJsonName);
     if (file != null) {
@@ -684,7 +690,7 @@ class NetworkStateController extends Notifier<NetworkState> {
     final mihomo = ExitState(
       name: 'mihomo',
       subtitle: 'mihomo',
-      enabled: intent.mihomoEnabled,
+      enabled: true, // mihomo 随 VPN 起停，永远启用（开关只读）
       status: mihomoStatus,
       lines: mihomoLines,
       trafficLine: mihomoTrafficLine,

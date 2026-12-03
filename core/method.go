@@ -18,6 +18,20 @@ type MethodCall struct {
 	Arguments json.RawMessage `json:"arguments"`
 }
 
+func fmtPtrBool(v *bool) string {
+	if v == nil {
+		return "unchanged"
+	}
+	return fmt.Sprintf("%v", *v)
+}
+
+func fmtPtrString(v *string) string {
+	if v == nil {
+		return "unchanged"
+	}
+	return *v
+}
+
 func (call MethodCall) decodeArguments(target any) error {
 	if len(call.Arguments) == 0 || string(call.Arguments) == "null" {
 		return fmt.Errorf("missing arguments")
@@ -360,10 +374,14 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 			return
 		}
 		if err := zerotier.SetZeroTierConfig(constant.Path.HomeDir(), args.NetworkID, args.Enabled); err != nil {
-			zerotier.Warnf("[ZT] set config failed: %v", err)
+			zerotier.Warnf("[ZT-CFG] set config failed: %v", err)
 			response.success(false)
 			return
 		}
+		// 留一条可核对的日志：以后「开关拨了但没生效」的争论，看这一行就知道
+		// core 到底收到没有（参数为 nil 表示该字段没改）。
+		zerotier.Infof("[ZT-CFG] write ok: enabled=%s networkId=%s (takes effect on next VPN start)",
+			fmtPtrBool(args.Enabled), fmtPtrString(args.NetworkID))
 		response.success(true)
 		return
 	default:

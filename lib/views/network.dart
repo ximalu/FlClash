@@ -313,16 +313,13 @@ String? _disabledReason({
   required NetworkUiState uiState,
   required bool isZeroTier,
 }) {
-  final l10n = context.appLocalizations;
-  final vpnOff = uiState == NetworkUiState.s0VpnOff;
-  // 运行中也可以拨：改的是「下次启动」的偏好，本次运行的引擎不受影响（A1/A2）。
-  // 这里只保留「mihomo 没有独立启停」这一条置灰理由。
-  if (!vpnOff) {
-    return null;
+  // mihomo 是 VPN 的底座，没有独立启停的自由（v2 §3 代理卡）：开关永远只读。
+  // 以前这里在 VPN 运行中返回 null → 开关可拨，但 intent 没有任何消费者，
+  // 拨了等于什么都没做（用户 2026-12-03 复现：关掉 mihomo 后照常有代理）。
+  if (!isZeroTier) {
+    return '随 VPN 启动，不能单独关闭';
   }
-  if (exit.switchDisabledReason != null) {
-    return l10n.networkProxyLifecycleNote;
-  }
+  // 组网：运行中也可以拨——改的是「下次启动」的偏好，本次运行的引擎不受影响。
   return null;
 }
 
