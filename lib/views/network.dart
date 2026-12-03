@@ -313,13 +313,19 @@ String? _disabledReason({
   required NetworkUiState uiState,
   required bool isZeroTier,
 }) {
-  // mihomo 是 VPN 的底座，没有独立启停的自由（v2 §3 代理卡）：开关永远只读。
-  // 以前这里在 VPN 运行中返回 null → 开关可拨，但 intent 没有任何消费者，
-  // 拨了等于什么都没做（用户 2026-12-03 复现：关掉 mihomo 后照常有代理）。
-  if (!isZeroTier) {
-    return '随 VPN 启动，不能单独关闭';
+  final l10n = context.appLocalizations;
+  final vpnOff = uiState == NetworkUiState.s0VpnOff;
+  // 2026-11-26 用户要求：删掉出口卡里的「重启 VPN 后生效」两行。
+  // 出口本来就只能随 VPN 起停；运行中开关置灰就够，不再额外解释。
+  //
+  // 2026-12-03：mihomo 卡片的开关语义/文案**留给 #81（v2 代理卡）统一定**，
+  // 这里不再单独打补丁（用户明确不要临时方案）。
+  if (!vpnOff) {
+    return null;
   }
-  // 组网：运行中也可以拨——改的是「下次启动」的偏好，本次运行的引擎不受影响。
+  if (exit.switchDisabledReason != null) {
+    return l10n.networkProxyLifecycleNote;
+  }
   return null;
 }
 
