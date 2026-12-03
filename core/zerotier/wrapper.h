@@ -56,6 +56,19 @@ int flclashtier_zt_rehello_peers(void);
 // 丢掉，所以需要这个精确版本。返回 0 成功、-1 没有 node、-2 找不到该 peer。
 int flclashtier_zt_reset_peer_path(uint64_t peer_id, int family);
 
+// FlClashTier 观测（只读）：C 侧热路径上的原子计数器。
+// Go 每 ~1 s 轮询一次，把“事件发生时刻”变成日志；C 侧不回调宿主。
+// 这些计数只证明本地把包交给了 socket，不证明对端收到 ——
+// 对端事实以 i3 侧 peerwatch1s / t2cap 为准。
+// ev: 0=sa_report 1=sa_adopt 2=push_out 3=push_skip 4=hello_out 5=echo_out
+// aux1: push_out -> hops; sa_* -> IpScope; 其余 -1
+// aux2: push_out -> 该包内端点数; 其余 -1
+uint64_t flclashtier_zt_obs_count(int ev);
+int64_t  flclashtier_zt_obs_last_ms(int ev);
+int32_t  flclashtier_zt_obs_aux1(int ev);
+int32_t  flclashtier_zt_obs_aux2(int ev);
+
+
 // 把本机一个本地接口地址告诉 ZT core（ZT_Node_addLocalInterfaceAddress）。
 // 为什么要手动告诉：core 不会自己枚举 Android 的网卡地址，它靠对端 SelfAwareness
 // 报告反推我们的外部端点 —— 而反推要求**已经有包进出**。蜂窝网络有 IPv6 却从不走 v6，

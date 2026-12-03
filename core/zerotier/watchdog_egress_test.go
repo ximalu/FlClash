@@ -267,3 +267,100 @@ func TestEgressBackwardsDoesNotBypassResetCooldown(t *testing.T) {
 		t.Fatal("after the cooldown a peer reset must be allowed again")
 	}
 }
+
+// socket 世代抖动不得绕过 egressResetMax。
+//
+// 2026-12-01 真机：换网期间 socketGen 每几十秒变一次，旧代码在 gen 变化分支清
+// wdEgressResets，导致四次 reset 全部打印 (#1)，路径被反复清空。修复后 gen 变化
+// 只重建观测基线，resets 属「一次故障事件」，只有 dnat 前进（真恢复）才归零。
+func TestEgressSocketGenChurnDoesNotBypassResetCap(t *testing.T) {
+	snat, dnat := uint64(100), uint64(10)
+	var gen uint64 = 1
+	e := &Engine{}
+	e.egressStats = func() (uint64, uint64) { return snat, dnat }
+	e.socketGen.Store(gen)
+
+	t0 := time.Unix(1_700_000_000, 0)
+	if tickEgress(e, t0) {
+		t.Fatal("first sample must only establish the baseline")
+	}
+
+	resets := 0
+	step := func(d time.Duration, newGen uint64, newSnat uint64) bool {
+		gen, snat = newGen, newSnat
+		e.socketGen.Store(gen)
+		if tickEgress(e, t0.Add(d)) {
+			resets++
+			return true
+		}
+		return false
+	}
+
+	// 第 1 次：gen 抖动后重建基线（不判死），再过 30 s 判死 → reset #1
+	step(10*time.Second, 2, 110)
+	if !step(40*time.Second, 2, 140) {
+		t.Fatal("first dead-egress verdict must reset")
+	}
+
+	// 第 2 次：再抖一次 gen，resets 必须被保留 → reset #2
+	step(50*time.Second, 3, 150)
+	if !step(90*time.Second, 3, 190) {
+		t.Fatal("second dead-egress verdict must reset")
+	}
+
+	// 第 3 次：gen 再抖，但预算已用尽 → 不得 reset
+	step(100*time.Second, 4, 200)
+	if step(140*time.Second, 4, 240) {
+		t.Fatal("socketGen churn bypassed egressResetMax: a third reset happened")
+	}
+	if resets != egressResetMax {
+		t.Fatalf("reset actions = %d, want %d", resets, egressResetMax)
+	}
+}
+
+// dnat 前进 = 故障事件终点，复位预算恢复；但 wdEgressResetAt 保留以继续施加冷却。
+func TestEgressRecoveryRestoresResetBudget(t *testing.T) {
+	snat, dnat := uint64(100), uint64(10)
+	e := &Engine{}
+	e.egressStats = func() (uint64, uint64) { return snat, dnat }
+	e.socketGen.Store(1)
+
+	t0 := time.Unix(1_700_000_000, 0)
+	if tickEgress(e, t0) {
+		t.Fatal("first sample must only establish the baseline")
+	}
+
+	snat = 140
+	if !tickEgress(e, t0.Add(40*time.Second)) {
+		t.Fatal("reset #1 expected")
+	}
+	snat = 180
+	if !tickEgress(e, t0.Add(80*time.Second)) {
+		t.Fatal("reset #2 expected")
+	}
+	snat = 220
+	if tickEgress(e, t0.Add(120*time.Second)) {
+		t.Fatal("budget exhausted: a third reset must not happen")
+	}
+
+	// 回帧了：故障事件结束，预算恢复。
+	snat, dnat = 230, 11
+	if tickEgress(e, t0.Add(130*time.Second)) {
+		t.Fatal("recovery sample must not run a recovery action")
+	}
+	if e.wdEgressResets != 0 {
+		t.Fatalf("resets after recovery = %d, want 0", e.wdEgressResets)
+	}
+	if e.wdEgressResetAt.IsZero() {
+		t.Fatal("cooldown timestamp must be kept across recovery")
+	}
+
+	// 恢复后再次判死：预算重新可用（此时距上次 reset 已 100 s > 30 s 冷却）。
+	snat = 280
+	if !tickEgress(e, t0.Add(180*time.Second)) {
+		t.Fatal("after recovery the reset budget must be usable again")
+	}
+	if e.wdEgressResets != 1 {
+		t.Fatalf("resets = %d, want 1 after the post-recovery reset", e.wdEgressResets)
+	}
+}

@@ -179,7 +179,7 @@ type Engine struct {
 	wdEgressDnat      uint64                     // 上次 dnat 前进时的 dnat
 	wdEgressGen       uint64                     // 观测时的 socketGen（换了就重置基线）
 	wdEgressFrozenMs  int64                      // 最近一次判定的 dnat 冻结时长（ms）
-	wdEgressResets    int                        // 本 socket 世代内已做的 peer 级复位次数
+	wdEgressResets    int                        // 本次 egress 故障事件内已做的 peer 级复位次数（dnat 恢复才归零，socket 世代变化不清）
 	wdEgressResetAt   time.Time                  // 上次 peer 级复位的时刻（限速用）
 	wdEgressWarnAt    time.Time                  // 上次输出 stalled 告警的时刻（限速用）
 	wdEgressBackwards uint64                     // 累计观察到计数器回退的次数（A 档诊断用，不参与判据）
@@ -506,12 +506,13 @@ func (e *Engine) start(cfg Config, protect func(int) bool, homeDir string) error
 		return err
 	}
 
-	e.wg.Add(5)
+	e.wg.Add(6)
 	go e.receiveLoop()
 	go e.receiveLoop6()
 	go e.backgroundLoop()
 	go e.engineLoop()
 	go e.socketWatchdog()
+	go e.obsLoop()
 
 	rc := C.flclashtier_zt_join(C.uint64_t(nwid))
 	if rc != 0 {
@@ -649,17 +650,17 @@ func (e *Engine) teardown() {
 	}()
 	select {
 	case <-waitDone:
-		Infof("[ZT-TEARDOWN] 3/6 goroutines exited")
+		Infof("[ZT-TEARDOWN] 4/7 goroutines exited")
 	case <-time.After(3 * time.Second):
 		Warnf("[ZT-TEARDOWN] goroutines still inside the core after 3s — dumping stacks (self-deadlock?)")
 		// 只 dump 栈：此时可能有 goroutine 正持有 C 侧 node mutex，
 		// 再去取 peer 快照会把诊断自己也卡死。
 		diagDumpGoroutines("teardown-stuck")
 		<-waitDone
-		Infof("[ZT-TEARDOWN] 3/6 goroutines exited (late)")
+		Infof("[ZT-TEARDOWN] 4/7 goroutines exited (late)")
 	}
 	if e.node != nil {
-		Infof("[ZT-TEARDOWN] 4/6 releasing ZeroTier node")
+		Infof("[ZT-TEARDOWN] 5/7 releasing ZeroTier node")
 	}
 
 	e.mu.Lock()

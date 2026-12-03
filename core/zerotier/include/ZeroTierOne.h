@@ -2077,6 +2077,24 @@ ZT_SDK_API unsigned long ZT_Node_rehelloPeers(ZT_Node* node);
  */
 ZT_SDK_API enum ZT_ResultCode ZT_Node_resetPeerPath(ZT_Node* node, uint64_t peerId, int inetAddressFamily);
 
+/**
+ * FlClashTier extension (read-only observability, NOT an upstream ZeroTier API).
+ *
+ * Counters bumped from the hot path (Peer/SelfAwareness) with relaxed atomics.
+ * Poll from the host every ~1 s to recover the *time* of each event; the C
+ * side never calls back into the host.
+ *
+ * ev: 0=sa_report 1=sa_adopt 2=push_out 3=push_skip 4=hello_out 5=echo_out
+ *
+ * aux1: push_out -> hops; sa_adopt/sa_report -> IpScope; others -1
+ * aux2: push_out -> number of endpoints in the packet; others -1
+ */
+ZT_SDK_API uint64_t flclashtier_zt_obs_count(int ev);
+ZT_SDK_API int64_t flclashtier_zt_obs_last_ms(int ev);
+ZT_SDK_API int32_t flclashtier_zt_obs_aux1(int ev);
+ZT_SDK_API int32_t flclashtier_zt_obs_aux2(int ev);
+
+
 
 /**
  * Add a local interface address
