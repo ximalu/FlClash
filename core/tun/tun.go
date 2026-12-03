@@ -70,6 +70,14 @@ func Start(fd int, stack string, address, dns string, protect func(int) bool) *s
 	home := constant.Path.HomeDir()
 	if cfg, err := zerotier.LoadConfig(home); err != nil {
 		log.Warnln("TUN zerotier config:", err)
+	} else if !cfg.Enabled() {
+		// 本次配置不启用组网：主动结束上一次会话可能残留的引擎（#85）。
+		// 只依赖旧 flow router 的 shutdown 不可靠——它的 TUN fd 若静默失效，
+		// 读循环不会退出，引擎就会一直 RUNNING 而新 TUN 是 pump（没有 ZT 转发路径）：
+		// 界面显示「运行中」、实际发不出包，正是用户 2026-12-03 看到的现象。
+		if zerotier.StopActiveEngine() {
+			log.Infoln("TUN: ZeroTier disabled by config — stopped the leftover engine")
+		}
 	} else if cfg.Enabled() {
 		// P0-3: FlClash 的 TUN 拆除是异步的——handleStopTun 关闭 sing_tun
 		// listener 后，flowRouter 的 mihomoLoop 才从 goroutine 里触发

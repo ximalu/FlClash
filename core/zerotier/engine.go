@@ -313,6 +313,21 @@ func waitGlobalEngine() {
 	}
 }
 
+// StopActiveEngine 停止当前槽位里的引擎（如果有），返回是否真的停了一个。
+//
+// 给 TUN 启动路径用：本次配置**不启用**组网时，不能假设上一次会话的引擎已经
+// 被 flow router 的 shutdown 停掉——旧 TUN fd 静默失效时那条路径可能永远读不到
+// 退出，于是会留下「引擎 RUNNING + 新 TUN 是 pump」的孤儿：界面如实显示运行中，
+// 但 ZT 包没有任何转发路径（台账 #85）。Stop 自身幂等，且经 R-1 的锁序保护。
+func StopActiveEngine() bool {
+	e := currentEngine()
+	if e == nil {
+		return false
+	}
+	e.Stop()
+	return true
+}
+
 // WaitEngineStopped blocks until no Engine occupies the active slot, or the
 // timeout elapses. Returns true if the slot is free, false on timeout.
 //

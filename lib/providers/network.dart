@@ -649,7 +649,12 @@ class NetworkStateController extends Notifier<NetworkState> {
 
   ProbeResult? _probeResult(String id) {
     final runtime = _probeRuntimes[id];
-    if (runtime == null || runtime.checkedAtMs == null) return null;
+    final at = runtime?.checkedAtMs;
+    if (runtime == null || at == null) return null;
+    // 新鲜度：超过 3 个探测周期没有新结果的，不许继续显示（否则 VPN 重启后
+    // 会把上一会话的「1 ms」当成现在的结果——#85 现场）。
+    final age = DateTime.now().millisecondsSinceEpoch - at;
+    if (age > _probeInterval.inMilliseconds * 3) return null;
     return runtime.result(
       lastOk: (runtime.window.isNotEmpty && runtime.window.last),
     );
