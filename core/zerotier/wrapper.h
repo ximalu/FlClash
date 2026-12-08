@@ -257,6 +257,13 @@ typedef struct {
 // NULL. `out` is always zeroed first.
 int flclashtier_zt_peers_export(flclashtier_zt_peer_list* out);
 
+// Read-only core counter export (9.2). Writes min(n, 18) values and returns
+// how many were written. Field order and counting positions are documented in
+// kb/projects/flclashtier/metrics-export-semantics.md; index order is ABI
+// (append only). Values are cumulative for the process lifetime: an engine
+// rebuild (ZT_Node_delete/new) does NOT reset them.
+int flclashtier_zt_metrics(uint64_t* out, int n);
+
 #ifdef __cplusplus
 }
 #endif

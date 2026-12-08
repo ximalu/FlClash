@@ -201,6 +201,22 @@ void flclashtier_zt_wire_tx_bytes(uint64_t* out) {
 }
 
 // ---------------------------------------------------------------------------
+// Core counter export (9.2). The values live in libzerotiercore (node/Metrics),
+// so the wrapper only forwards them; no counting point is added here and the
+// core behaviour is unchanged.
+// ---------------------------------------------------------------------------
+extern "C" uint64_t flclashtier_metrics_value(int id);
+extern "C" int flclashtier_metrics_count(void);
+
+int flclashtier_zt_metrics(uint64_t* out, int n) {
+  if (!out || n <= 0) return 0;
+  int total = flclashtier_metrics_count();
+  if (n > total) n = total;
+  for (int i = 0; i < n; ++i) out[i] = flclashtier_metrics_value(i);
+  return n;
+}
+
+// ---------------------------------------------------------------------------
 // Frame plane: incoming virtual frames are buffered in a C-side ring queue.
 // ---------------------------------------------------------------------------
 static std::mutex g_frameMutex;

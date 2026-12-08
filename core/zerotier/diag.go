@@ -144,6 +144,7 @@ func (e *Engine) DiagSnapshot(reason string) {
 		"sendErrno":  wireSendErrnoSummary(),
 		"goroutines": runtime.NumGoroutine(),
 		"sock":       e.diagSocketInfo(),
+		"metrics":    e.metricsSnapshot(),
 	}
 	if e != nil {
 		rec["restarting"] = e.restarting.Load()
@@ -155,6 +156,51 @@ func (e *Engine) DiagSnapshot(reason string) {
 		return
 	}
 	diagAppend(append(b, '\n'))
+}
+
+// coreMetricValues 读一次 core 的 verb 级累计计数（只读）。
+// 返回长度就是 ABI 宽度；链路断了（核心库没重编/符号缺）时长度会是 0。
+func coreMetricValues() []uint64 {
+	const n = 18
+	var raw [n]C.uint64_t
+	got := int(C.flclashtier_zt_metrics(&raw[0], C.int(n)))
+	out := make([]uint64, got)
+	for i := range out {
+		out[i] = uint64(raw[i])
+	}
+	return out
+}
+
+// metricsSnapshot 导出 core 的 verb 级累计计数（只读，不新增计数点）。
+//
+// 语义（详见 kb/projects/flclashtier/metrics-export-semantics.md）：
+//   - 累计值覆盖整个**进程**生命周期；Engine/ZT_Node 重建不会重置它们，
+//     所以计数变小只可能是进程重启（或溢出），不可能是“重建 Engine”；
+//   - frame_out / ext_frame_out 在 Switch::send 里、**档位选择之前** +1，
+//     表示“core 想发多少帧”，不是“发出了多少帧”；
+//   - ok_in 是收到的所有 VERB_OK（含迟到的、不在期望表里的）；ok_out 是本端
+//     因 HELLO/WHOIS/ECHO/EXT_FRAME(ACK 请求)/CONFIG/MULTICAST 发出的 OK 合计；
+//   - echo_out 在 ECHO 发包前 +1（attemptToContactAt，14 s 心跳），是尝试数。
+func (e *Engine) metricsSnapshot() map[string]any {
+	vals := coreMetricValues()
+	names := []string{
+		"frame_in", "ext_frame_in", "frame_out", "ext_frame_out",
+		"ok_in", "ok_out", "echo_in", "echo_out",
+		"hello_in", "hello_out", "error_in", "error_out",
+		"ack_in", "ack_out", "push_direct_paths_in",
+		"rendezvous_in", "whois_in", "multicast_like_in",
+	}
+	m := make(map[string]any, len(vals)+2)
+	for i, v := range vals {
+		if i < len(names) {
+			m[names[i]] = v
+		}
+	}
+	if e != nil {
+		m["nodeGen"] = e.nodeGen.Load()
+		m["socketGen"] = e.socketGen.Load()
+	}
+	return m
 }
 
 // diagSocketInfo 报告物理 socket 的地址族与收发分族计数。
