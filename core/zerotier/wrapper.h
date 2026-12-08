@@ -293,6 +293,38 @@ int flclashtier_zt_peers_export(flclashtier_zt_peer_list* out);
 // rebuild (ZT_Node_delete/new) does NOT reset them.
 int flclashtier_zt_metrics(uint64_t* out, int n);
 
+// ---------------------------------------------------------------------------
+// sendto 失败事实（给 Go 侧日志管线）。
+//
+// 只记录**硬失败**（ENETUNREACH / EHOSTUNREACH / EPERM / EAFNOSUPPORT /
+// EBADF）—— 缓冲/拥塞类（EAGAIN / ENOBUFS）由 errno histogram 承担；如果它们
+// 也进这个环，一次拥塞就会把真正关键的那几条冲掉。
+//
+// 写端（ZT 线程内）只做原子自增 + 定长拷贝：不加锁、不调用 Go、不分配。
+// 读端由 Go 侧的 200 ms 轮询一次取走；**不在这条路径上做任何判断**。
+#define FLCLASHTIER_ZT_SENDERR_SLOTS 32
+
+typedef struct {
+    uint64_t seq;       // 1 起单调递增（读端用它判断有没有被覆盖）
+    uint32_t fd;
+    int32_t  err;
+    uint16_t port;      // 目的端口（主机序）
+    uint8_t  family;    // AF_INET / AF_INET6 / 0
+    uint8_t  pad_;
+    uint8_t  addr[16];  // 目的地址原始字节（4 或 16 字节）
+} flclashtier_zt_senderr;
+
+// 记录一次 sendto 失败（供 wirePacketSendFunction 与测试直接调用）。
+void flclashtier_zt_senderr_note(int fd, int err, const struct sockaddr_storage* ra);
+
+// 同上，但目的地址用 4 字节网络序整数传入（Go 侧/测试用，避免在 Go 里拼 struct）。
+void flclashtier_zt_senderr_note4(int fd, int err, uint32_t addr_be, uint16_t port);
+
+// 取走 seq > *lastSeq 的条目，最多 max 条；返回写入条数，*lastSeq 前移到已消费位置。
+// 被覆盖而丢失的条数累加到 *missed（不静默丢）。
+int flclashtier_zt_senderr_drain(uint64_t* lastSeq, flclashtier_zt_senderr* out,
+                                 int max, uint64_t* missed);
+
 #ifdef __cplusplus
 }
 #endif

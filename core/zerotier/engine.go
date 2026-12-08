@@ -569,6 +569,8 @@ func waitBounded(ch chan struct{}, d time.Duration) error {
 func (e *Engine) start(cfg Config, protect func(int) bool, homeDir string) error {
 	diagSetHome(homeDir)
 	ztEventSetHome(homeDir)
+	// 日志管线：幂等。node restart 会再次走到这里，但那不是新的运行实例。
+	ztLogOpen()
 	// 2026-11-30（0.9.37）：会话起点标记。导出日志里必须能一眼定位「本次运行
 	// 从哪一刻开始」，切窗不再靠猜零点（此前四天历史混在同一份导出里，`--since`
 	// 只能靠人肉对首场时间）。前缀 `[boot] session start` 逐字节冻结：0.9.38 只
@@ -760,6 +762,8 @@ func (e *Engine) Stop() {
 		// 0.9.37：会话终点标记，与 `[boot] session start` 成对（前缀同样冻结）。
 		Infof("[boot] session end")
 	}
+	// 管线收尾：停止接收、按优先级排空、未结束的 incident 记 UNCONFIRMED_END。
+	ztLogClose("vpn-stop")
 }
 
 // teardown 按加固顺序拆除驱动循环、物理 socket 与 C node，但**保留 Engine
@@ -856,7 +860,11 @@ func (e *Engine) teardown() {
 //
 // 与 Stop 的区别：不释放全局槽位（同一个 Engine 继续占用），所以并发进来的
 // StartEngine 仍然幂等拿到它，不会出现「新 flow router 挂在已停止引擎上」。
-func (e *Engine) RestartNode(reason string) error {
+func (e *Engine) RestartNode(reason string) (err error) {
+	// 事实记录：在返回时写，包含失败。reason 以 watchdog: 开头 = 引擎自己动的。
+	prevGen := e.nodeGen.Load()
+	defer func() { ztLogNodeRestart(reason, prevGen, e.nodeGen.Load(), err) }()
+
 	if !e.restarting.CompareAndSwap(false, true) {
 		return errors.New("node restart already in progress")
 	}
@@ -1731,7 +1739,11 @@ func (e *Engine) PeerSnapshot() PeerSnapshot {
 // 为什么换 fd 能抵达 core：C wrapper 把物理 fd 放在全局
 // （flclashtier_zt_set_socket_fd），发包路径不依赖每个 Path 的 localSocket
 // 取值，所以替换全局 fd 后后续所有 wirePacketSendFunction 都从新 socket 出去。
-func (e *Engine) RebuildSocket(reason string) error {
+func (e *Engine) RebuildSocket(reason string) (err error) {
+	// 事实记录：只写在返回时——「准备执行」不能写成「已经执行」。
+	prevGen := e.socketGen.Load()
+	defer func() { ztLogRebind(reason, prevGen, e.socketGen.Load(), err) }()
+
 	if !e.rebuilding.CompareAndSwap(false, true) {
 		return errors.New("socket rebuild already in progress")
 	}

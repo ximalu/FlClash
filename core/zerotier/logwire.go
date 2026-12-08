@@ -1,0 +1,327 @@
+//go:build cgo
+
+package zerotier
+
+// 日志管线的接线层（2026-12-09）。
+//
+// 职责边界（用户定）：**只记录已经发生的事实，不参与 ZT 的任何决策**。
+//   - sendto 返回处：C 侧把「实际返回值 + errno + 目的端点」写进一个有界环，
+//     写端只做原子自增 + 定长拷贝（不加锁、不分配、不调用 Go）；Go 侧 200 ms
+//     轮询取走，喂给 incident 状态机。**数据面不经过 Go**。
+//   - rebind / node restart：在 RebuildSocket / RestartNode 两个唯一边界上记
+//     「谁触发、旧/新代次、成功还是失败」，不推导「远端收到了」或「已经恢复」。
+//   - watchdog：只有实际执行了动作（reason 以 watchdog: 开头）才通知状态机；
+//     仅检查、仅告警不记。
+//
+// 失败一律不影响网络：管线建不起来就保持 nil，所有调用点都 nil-safe。
+
+/*
+#include <stdint.h>
+#include "wrapper.h"
+*/
+import "C"
+
+import (
+	"encoding/binary"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unsafe"
+
+	"core/logarchive"
+	"core/logpipe"
+)
+
+const (
+	ztLogPollInterval = 200 * time.Millisecond
+	ztLogCloseTimeout = 5 * time.Second
+	cSendErrSlots     = int(C.FLCLASHTIER_ZT_SENDERR_SLOTS)
+)
+
+var (
+	ztLogMu   sync.Mutex
+	ztLogPipe *logpipe.Pipeline
+	ztLogStop chan struct{}
+	ztLogRuns atomic.Uint32
+)
+
+// sendErrFact 是一条 sendto 失败事实（从 C 环里取出来之后的形式）。
+type sendErrFact struct {
+	Seq    uint64
+	FD     int32
+	Errno  int32
+	Family uint8
+	Port   uint16
+	Addr   string
+}
+
+// sendErrSource 可注入，单测不需要真 C 环。
+type sendErrSource interface {
+	Drain(last *uint64, out []sendErrFact, missed *uint64) int
+}
+
+type cgoSendErrs struct{}
+
+func (cgoSendErrs) Drain(last *uint64, out []sendErrFact, missed *uint64) int {
+	var buf [32]C.flclashtier_zt_senderr
+	var m C.uint64_t
+	n := int(C.flclashtier_zt_senderr_drain(
+		(*C.uint64_t)(unsafe.Pointer(last)), &buf[0], C.int(len(buf)), &m))
+	if missed != nil {
+		*missed += uint64(m)
+	}
+	if n > len(out) {
+		n = len(out)
+	}
+	for i := 0; i < n; i++ {
+		b := buf[i]
+		f := sendErrFact{
+			Seq:    uint64(b.seq),
+			FD:     int32(b.fd),
+			Errno:  int32(b.err),
+			Family: uint8(b.family),
+			Port:   uint16(b.port),
+		}
+		switch f.Family {
+		case 4:
+			ip := make(net.IP, 4)
+			for k := 0; k < 4; k++ {
+				ip[k] = byte(b.addr[k])
+			}
+			f.Addr = ip.String()
+		case 6:
+			ip := make(net.IP, 16)
+			for k := 0; k < 16; k++ {
+				ip[k] = byte(b.addr[k])
+			}
+			f.Addr = ip.String()
+		}
+		out[i] = f
+	}
+	return n
+}
+
+// ---- 生命周期 ----
+
+// ztLogOpen 在 start() 里调用；**幂等**：node restart 会再次走到 start()，
+// 但那不是新的 VPN 运行实例（runId 不变、文件不重建）。
+func ztLogOpen() {
+	ztLogMu.Lock()
+	if ztLogPipe != nil {
+		ztLogMu.Unlock()
+		return
+	}
+	ztLogMu.Unlock()
+
+	home := ztLogHome()
+	if home == "" {
+		return // 拿不到目录就不开管线：不能因为日志把网络弄挂
+	}
+	p, err := logpipe.New(logpipe.Config{
+		Layout: logarchive.Layout{
+			LiveDir:    filepath.Join(home, "logs", "live"),
+			ArchiveDir: filepath.Join(home, "logs", "archive"),
+			// Android 上 Go 的 time.Local 就是 UTC（见 eventlog.go），所以日包按
+			// UTC 日切。要改成用户本地日需要 Dart 把时区偏移传下来（待办）。
+			Location: time.UTC,
+		},
+		RunID:        uint16(ztLogRuns.Add(1) & 0xffff),
+		BootID:       bootIDShort(),
+		Verbosity:    "brief",
+		Gens:         currentGens,
+		CloseTimeout: ztLogCloseTimeout,
+	})
+	if err != nil {
+		return
+	}
+
+	stop := make(chan struct{})
+	ztLogMu.Lock()
+	ztLogPipe, ztLogStop = p, stop
+	ztLogMu.Unlock()
+
+	p.Critical(logpipe.Events, "ZT", "run start run=%d verbosity=brief", uint64(ztLogRuns.Load()))
+	go ztLogLoop(p, stop)
+}
+
+func ztLogClose(reason string) {
+	ztLogMu.Lock()
+	p, stop := ztLogPipe, ztLogStop
+	ztLogPipe, ztLogStop = nil, nil
+	ztLogMu.Unlock()
+	if p == nil {
+		return
+	}
+	if stop != nil {
+		close(stop)
+	}
+	_ = p.Close(reason)
+}
+
+func currentPipe() *logpipe.Pipeline {
+	ztLogMu.Lock()
+	defer ztLogMu.Unlock()
+	return ztLogPipe
+}
+
+// ---- 轮询：事实 → 状态机 ----
+
+type logPoller struct {
+	pipe        *logpipe.Pipeline
+	src         sendErrSource
+	counters    func() (sendOK, framesRx uint64)
+	last        uint64
+	missed      uint64
+	missedSeen  uint64
+	facts       []sendErrFact
+	lastOK      uint64
+	lastFrames  uint64
+	initialized bool
+}
+
+func (lp *logPoller) step() {
+	n := lp.src.Drain(&lp.last, lp.facts, &lp.missed)
+	for i := 0; i < n; i++ {
+		f := lp.facts[i]
+		lp.pipe.ObserveSendFailure(int(f.Errno))
+		lp.pipe.Deep("SENDERR", "seq=%d fd=%d errno=%d dst=%s:%d fam=%d",
+			f.Seq, f.FD, f.Errno, f.Addr, f.Port, f.Family)
+	}
+	if lp.missed > lp.missedSeen {
+		lp.pipe.Critical(logpipe.Events, "ZT-LOG", "senderr ring overflow dropped=%d", lp.missed-lp.missedSeen)
+		lp.missedSeen = lp.missed
+	}
+
+	ok, frames := lp.counters()
+	if !lp.initialized {
+		lp.lastOK, lp.lastFrames, lp.initialized = ok, frames, true
+		return
+	}
+	if ok != lp.lastOK {
+		// sendto 成功只证明本地调用成功；只有业务帧同时前进才算恢复。
+		lp.pipe.ObserveSendSuccess(frames > lp.lastFrames)
+		lp.lastOK, lp.lastFrames = ok, frames
+	}
+}
+
+func ztLogLoop(p *logpipe.Pipeline, stop <-chan struct{}) {
+	t := time.NewTicker(ztLogPollInterval)
+	defer t.Stop()
+	lp := &logPoller{
+		pipe:     p,
+		src:      cgoSendErrs{},
+		counters: wireProgress,
+		facts:    make([]sendErrFact, 32),
+	}
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			lp.step()
+		}
+	}
+}
+
+// ---- 事实入口（engine 调用）----
+
+// ztLogRebind 在 RebuildSocket 返回后调用：只记「谁触发、旧/新代次、成败」。
+func ztLogRebind(reason string, prevGen, newGen uint64, err error) {
+	p := currentPipe()
+	if p == nil {
+		return
+	}
+	if strings.HasPrefix(reason, "watchdog:") {
+		p.ObserveWatchdogAction("socket-rebuild")
+	}
+	if err != nil {
+		p.Critical(logpipe.Events, "ZT-SOCKET", "rebind-failed reason=%q prevGen=%d err=%q",
+			reason, prevGen, err.Error())
+		return
+	}
+	p.Critical(logpipe.Events, "ZT-SOCKET", "rebind-ok reason=%q prevGen=%d newGen=%d",
+		reason, prevGen, newGen)
+}
+
+// ztLogNodeRestart 在 RestartNode 返回后调用。
+func ztLogNodeRestart(reason string, prevGen, newGen uint64, err error) {
+	p := currentPipe()
+	if p == nil {
+		return
+	}
+	if strings.HasPrefix(reason, "watchdog:") {
+		p.ObserveWatchdogAction("node-restart")
+	}
+	if err != nil {
+		p.Critical(logpipe.Events, "ZT-NODE", "restart-failed reason=%q prevGen=%d err=%q",
+			reason, prevGen, err.Error())
+		return
+	}
+	p.Critical(logpipe.Events, "ZT-NODE", "restart-ok reason=%q prevGen=%d newGen=%d",
+		reason, prevGen, newGen)
+}
+
+// ---- 小工具 ----
+
+// ztLogNoteSendErr4 往 C 环里记一条 sendto 硬失败事实。
+// 生产路径由 wrapper.cpp 直接调用；这里是 Go 侧入口（包内测试也走它 ——
+// Go 不允许在 _test.go 里 import "C"）。
+func ztLogNoteSendErr4(fd, errno int, ip string, port int) bool {
+	ip4 := net.ParseIP(ip).To4()
+	if ip4 == nil {
+		return false
+	}
+	C.flclashtier_zt_senderr_note4(C.int(fd), C.int(errno),
+		C.uint32_t(binary.BigEndian.Uint32(ip4)), C.uint16_t(port))
+	return true
+}
+
+// ztLogDrainSendErrs 取走 seq > *last 的事实；返回条目与被覆盖丢弃数。
+func ztLogDrainSendErrs(last *uint64) ([]sendErrFact, uint64) {
+	out := make([]sendErrFact, cSendErrSlots)
+	var missed uint64
+	n := cgoSendErrs{}.Drain(last, out, &missed)
+	return out[:n], missed
+}
+
+func ztLogHome() string {
+	ztEventMu.Lock()
+	defer ztEventMu.Unlock()
+	return ztEventHome
+}
+
+func currentGens() (uint64, uint64) {
+	e := currentEngine()
+	if e == nil {
+		return 0, 0
+	}
+	return e.socketGen.Load(), e.nodeGen.Load()
+}
+
+// wireProgress 返回 (sendto 成功累计, 业务帧接收累计)。read-only。
+func wireProgress() (uint64, uint64) {
+	var ok, eagain, enobufs, other C.uint64_t
+	C.flclashtier_zt_wire_send_stats(&ok, &eagain, &enobufs, &other)
+	var frames uint64
+	if e := currentEngine(); e != nil {
+		frames = e.ztFramesRx.Load()
+	}
+	return uint64(ok), frames
+}
+
+// bootIDShort 读启动标识前 8 个字符；读不到就留空（header 会 omit）。
+func bootIDShort() string {
+	b, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return ""
+	}
+	s := strings.ReplaceAll(strings.TrimSpace(string(b)), "-", "")
+	if len(s) > 8 {
+		s = s[:8]
+	}
+	return s
+}

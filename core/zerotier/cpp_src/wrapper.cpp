@@ -126,6 +126,60 @@ static uint64_t g_sendOther = 0;
 static uint64_t g_sendErrnoHist[FLCLASHTIER_ZT_ERRNO_SLOTS] = {0};
 static int g_lastSendErrno = 0;
 
+// ---- sendto 硬失败环（给 Go 侧日志管线，详见 wrapper.h）------------------
+// 写端只做原子自增 + 定长拷贝：不加锁、不分配、不调用 Go。
+static flclashtier_zt_senderr g_sendErrRing[FLCLASHTIER_ZT_SENDERR_SLOTS];
+static uint64_t g_sendErrSeq = 0;
+
+void flclashtier_zt_senderr_note(int fd, int err, const struct sockaddr_storage* ra) {
+  uint64_t s = __atomic_add_fetch(&g_sendErrSeq, 1, __ATOMIC_RELAXED);
+  flclashtier_zt_senderr* r = &g_sendErrRing[(s - 1) % FLCLASHTIER_ZT_SENDERR_SLOTS];
+  memset(r, 0, sizeof(*r));
+  r->fd = (uint32_t)fd;
+  r->err = (int32_t)err;
+  if (ra) {
+    if (ra->ss_family == AF_INET) {
+      const struct sockaddr_in* s4 = reinterpret_cast<const struct sockaddr_in*>(ra);
+      memcpy(r->addr, &s4->sin_addr, 4);
+      r->port = ntohs(s4->sin_port);
+      r->family = 4;
+    } else if (ra->ss_family == AF_INET6) {
+      const struct sockaddr_in6* s6 = reinterpret_cast<const struct sockaddr_in6*>(ra);
+      memcpy(r->addr, &s6->sin6_addr, 16);
+      r->port = ntohs(s6->sin6_port);
+      r->family = 6;
+    }
+  }
+  __atomic_store_n(&r->seq, s, __ATOMIC_RELEASE);
+}
+
+void flclashtier_zt_senderr_note4(int fd, int err, uint32_t addr_be, uint16_t port) {
+  struct sockaddr_in sa;
+  memset(&sa, 0, sizeof(sa));
+  sa.sin_family = AF_INET;
+  sa.sin_port = htons(port);
+  sa.sin_addr.s_addr = htonl(addr_be);
+  flclashtier_zt_senderr_note(fd, err, reinterpret_cast<const struct sockaddr_storage*>(&sa));
+}
+
+int flclashtier_zt_senderr_drain(uint64_t* lastSeq, flclashtier_zt_senderr* out,
+                                 int max, uint64_t* missed) {
+  if (!lastSeq || !out || max <= 0) return 0;
+  uint64_t head = __atomic_load_n(&g_sendErrSeq, __ATOMIC_ACQUIRE);
+  uint64_t s = *lastSeq + 1;
+  int n = 0;
+  for (; s <= head && n < max; ++s) {
+    flclashtier_zt_senderr* r = &g_sendErrRing[(s - 1) % FLCLASHTIER_ZT_SENDERR_SLOTS];
+    if (__atomic_load_n(&r->seq, __ATOMIC_ACQUIRE) != s) {
+      if (missed) (*missed)++;   // 已被新条目覆盖，计数不静默
+      continue;
+    }
+    out[n++] = *r;
+  }
+  *lastSeq = s - 1;
+  return n;
+}
+
 static int wirePacketSendFunction(ZT_Node* node, void* uptr, void* tptr,
                                   int64_t now, const struct sockaddr_storage* remoteAddr,
                                   const void* data, unsigned int len, unsigned int ttl) {
@@ -163,6 +217,11 @@ static int wirePacketSendFunction(ZT_Node* node, void* uptr, void* tptr,
     g_sendENOBUFS++;
   } else {
     g_sendOther++;
+  }
+  // 硬失败额外进一个小环（给 Go 侧 incident 判据用）。只记录，不判断、不改变返回。
+  if (err == ENETUNREACH || err == EHOSTUNREACH || err == EPERM ||
+      err == EAFNOSUPPORT || err == EBADF) {
+    flclashtier_zt_senderr_note(fd, err, remoteAddr);
   }
   return -1;
 }
