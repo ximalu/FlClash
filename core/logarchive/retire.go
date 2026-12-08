@@ -1,0 +1,143 @@
+package logarchive
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// Eviction 是一条淘汰记录（必须可观测：用户会以为日志自己消失了）。
+type Eviction struct {
+	Day    string
+	Reason string // "days" | "size"
+}
+
+// Prune 按「保留天数 + 总容量」双闸门淘汰日包，返回被删记录。
+// 淘汰顺序：先按天数（超过 KeepDays），再从最旧开始按容量削到 MaxBytes 以下。
+func Prune(l Layout, now time.Time) ([]Eviction, error) {
+	l = l.normalized()
+	archives, err := ScanArchives(l)
+	if err != nil {
+		return nil, err
+	}
+
+	keep := l.keepDays()
+	cutoff := StartOfDay(now, l.loc()).AddDate(0, 0, -(keep - 1))
+
+	var out []Eviction
+	var kept []ArchiveInfo
+	for _, a := range archives {
+		d, perr := time.ParseInLocation("2006-01-02", a.Day, l.loc())
+		if perr != nil {
+			continue // 不认识的文件不动它
+		}
+		if d.Before(cutoff) {
+			if err := os.Remove(a.Path); err != nil {
+				continue
+			}
+			out = append(out, Eviction{Day: a.Day, Reason: "days"})
+			continue
+		}
+		kept = append(kept, a)
+	}
+
+	var total int64
+	for _, a := range kept {
+		total += a.Bytes
+	}
+	max := l.maxBytes()
+	for i := 0; i < len(kept) && total > max; i++ {
+		if err := os.Remove(kept[i].Path); err != nil {
+			continue
+		}
+		total -= kept[i].Bytes
+		out = append(out, Eviction{Day: kept[i].Day, Reason: "size"})
+	}
+	return out, nil
+}
+
+// LiveDay 是某一天的 live 分卷集合（用于淘汰）。
+type LiveDay struct {
+	Day   time.Time
+	Paths []string
+}
+
+// ScanLiveDays 扫描 live 目录，按日期归组。
+// 文件名形状：<stream>-<YYYYMMDD>-<0|1>.log；stream 自身含 '-'，所以从尾部解析。
+func ScanLiveDays(l Layout) ([]LiveDay, error) {
+	entries, err := os.ReadDir(l.LiveDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	byDay := make(map[string]*LiveDay)
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".log") || strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		base := strings.TrimSuffix(name, ".log")
+		i := strings.LastIndex(base, "-")
+		if i <= 0 {
+			continue
+		}
+		half := base[i+1:]
+		if half != "0" && half != "1" {
+			continue
+		}
+		rest := base[:i]
+		j := strings.LastIndex(rest, "-")
+		if j <= 0 {
+			continue
+		}
+		dateStr := rest[j+1:]
+		if len(dateStr) != 8 {
+			continue
+		}
+		d, perr := time.ParseInLocation("20060102", dateStr, l.loc())
+		if perr != nil {
+			continue
+		}
+		key := d.Format("2006-01-02")
+		ld := byDay[key]
+		if ld == nil {
+			ld = &LiveDay{Day: d}
+			byDay[key] = ld
+		}
+		ld.Paths = append(ld.Paths, filepath.Join(l.LiveDir, name))
+	}
+	out := make([]LiveDay, 0, len(byDay))
+	for _, ld := range byDay {
+		out = append(out, *ld)
+	}
+	return out, nil
+}
+
+// PruneLive 删掉已经不可能再被「最近 12 小时」引用的 live 分卷。
+//
+// 规则：某天 D 的分卷保留到 D+1 12:00（+1h 余量）。因为零点后的前 12 小时上传
+// 窗口会跨天，会引用前一天的第二个分卷；12:00 之后窗口不再跨天，可以安全删除。
+// 不按 mtime 判：用户改过时钟时 mtime 不可信，一律按文件名里的日期。
+func PruneLive(l Layout, now time.Time) ([]string, error) {
+	days, err := ScanLiveDays(l)
+	if err != nil {
+		return nil, err
+	}
+	var removed []string
+	for _, ld := range days {
+		expire := StartOfDay(ld.Day, l.loc()).AddDate(0, 0, 1).Add(liveKeepAfterDayEnd)
+		if now.Before(expire) {
+			continue
+		}
+		for _, p := range ld.Paths {
+			if err := os.Remove(p); err != nil {
+				continue
+			}
+		}
+		removed = append(removed, ld.Day.Format("2006-01-02"))
+	}
+	return removed, nil
+}

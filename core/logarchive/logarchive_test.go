@@ -1,0 +1,271 @@
+package logarchive
+
+import (
+	"compress/gzip"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func newLayout(t *testing.T) Layout {
+	t.Helper()
+	root := t.TempDir()
+	return Layout{
+		LiveDir:    filepath.Join(root, "live"),
+		ArchiveDir: filepath.Join(root, "archive"),
+		Location:   time.UTC,
+	}
+}
+
+func day(y int, m time.Month, d, h int) time.Time {
+	return time.Date(y, m, d, h, 0, 0, 0, time.UTC)
+}
+
+func writeLive(t *testing.T, l Layout, stream string, at time.Time, lines ...string) string {
+	t.Helper()
+	p := LivePath(l, stream, at)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Join(lines, "\n")
+	if body != "" {
+		body += "\n"
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func readGz(t *testing.T, p string) string {
+	t.Helper()
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestBuildDayCreatesArchive(t *testing.T) {
+	l := newLayout(t)
+	writeLive(t, l, "zt-events", day(2026, 12, 7, 1),
+		"2026-12-07 01:00:00 [info] a", "2026-12-07 01:00:05 [info] b")
+	writeLive(t, l, "zt-datapath", day(2026, 12, 7, 13),
+		"2026-12-07 13:00:00 [ZT] x", "2026-12-07 13:00:10 [ZT] y", "2026-12-07 13:00:20 [ZT] z")
+
+	h := Header{AppVersion: "0.9.44", BuildID: "abc1234", PackageName: "com.flclashtier", Platform: "android test", LogFormat: 3, Verbosity: "brief", RunID: 7}
+	r, err := BuildDay(l, day(2026, 12, 7, 23), h, day(2026, 12, 8, 0), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Created || r.Lines != 5 {
+		t.Fatalf("result = %+v, want Created lines=5", r)
+	}
+	if r.Coverage != [2]string{"2026-12-07 01:00:00", "2026-12-07 13:00:20"} {
+		t.Fatalf("coverage = %v", r.Coverage)
+	}
+
+	body := readGz(t, ArchivePath(l, day(2026, 12, 7, 0)))
+	for _, want := range []string{
+		archiveHeaderStart,
+		"packageName: com.flclashtier",
+		"exportTrigger: archive",
+		"archiveDate: 2026-12-07",
+		"logFormatVersion: 3",
+		"auxCount: 2",
+		"===== zt-events.log =====",
+		"===== zt-datapath.log =====",
+		"2026-12-07 01:00:00 [info] a",
+		"2026-12-07 13:00:20 [ZT] z",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("archive missing %q\n---\n%s", want, body)
+		}
+	}
+	// 流之间的顺序固定：zt-events 在 zt-datapath 之前。
+	if strings.Index(body, "===== zt-events.log =====") > strings.Index(body, "===== zt-datapath.log =====") {
+		t.Fatal("stream order broken")
+	}
+	if _, err := os.Stat(ArchivePath(l, day(2026, 12, 7, 0)) + ".tmp"); !os.IsNotExist(err) {
+		t.Fatal("tmp file must be gone after successful build")
+	}
+}
+
+func TestBuildDayNoData(t *testing.T) {
+	l := newLayout(t)
+	r, err := BuildDay(l, day(2026, 12, 6, 12), Header{PackageName: "com.flclashtier"}, day(2026, 12, 7, 0), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.NoData || r.Created {
+		t.Fatalf("result = %+v, want NoData", r)
+	}
+}
+
+func TestBuildDaySkipsExistingUnlessForced(t *testing.T) {
+	l := newLayout(t)
+	writeLive(t, l, "zt-events", day(2026, 12, 7, 1), "2026-12-07 01:00:00 [info] a")
+	h := Header{PackageName: "com.flclashtier"}
+	if _, err := BuildDay(l, day(2026, 12, 7, 23), h, day(2026, 12, 8, 0), false); err != nil {
+		t.Fatal(err)
+	}
+	r, err := BuildDay(l, day(2026, 12, 7, 23), h, day(2026, 12, 8, 1), false)
+	if err != nil || !r.Skipped {
+		t.Fatalf("second build should be skipped: %+v err=%v", r, err)
+	}
+	r, err = BuildDay(l, day(2026, 12, 7, 23), h, day(2026, 12, 8, 2), true)
+	if err != nil || !r.Created {
+		t.Fatalf("force rebuild should create: %+v err=%v", r, err)
+	}
+}
+
+func TestBuildDayRecoversFromStaleTmp(t *testing.T) {
+	l := newLayout(t)
+	writeLive(t, l, "zt-diag", day(2026, 12, 7, 1), "2026-12-07 01:00:00 [info] a")
+	if err := os.MkdirAll(l.ArchiveDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stale := ArchivePath(l, day(2026, 12, 7, 0)) + ".tmp"
+	if err := os.WriteFile(stale, []byte("garbage from a killed process"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := BuildDay(l, day(2026, 12, 7, 23), Header{PackageName: "com.flclashtier"}, day(2026, 12, 8, 0), false); err != nil {
+		t.Fatal(err)
+	}
+	if body := readGz(t, ArchivePath(l, day(2026, 12, 7, 0))); !strings.Contains(body, "2026-12-07 01:00:00") {
+		t.Fatalf("archive content broken: %s", body)
+	}
+}
+
+func TestPruneKeepsDays(t *testing.T) {
+	l := newLayout(t)
+	if err := os.MkdirAll(l.ArchiveDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for d := 1; d <= 10; d++ {
+		p := filepath.Join(l.ArchiveDir, time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC).Format("2006-01-02")+".log.gz")
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ev, err := Prune(l, day(2026, 12, 10, 12))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ev) != 3 {
+		t.Fatalf("evictions = %+v, want 3", ev)
+	}
+	archives, _ := ScanArchives(l)
+	if len(archives) != 7 || archives[0].Day != "2026-12-04" {
+		t.Fatalf("kept = %+v", archives)
+	}
+}
+
+func TestPruneBySize(t *testing.T) {
+	l := newLayout(t)
+	l.MaxBytes = 450
+	if err := os.MkdirAll(l.ArchiveDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for d := 1; d <= 5; d++ {
+		p := filepath.Join(l.ArchiveDir, time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC).Format("2006-01-02")+".log.gz")
+		if err := os.WriteFile(p, []byte(strings.Repeat("x", 200)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ev, err := Prune(l, day(2026, 12, 5, 12))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ev) != 3 {
+		t.Fatalf("evictions = %+v, want 3 by size", ev)
+	}
+	for _, e := range ev {
+		if e.Reason != "size" {
+			t.Fatalf("reason = %q, want size", e.Reason)
+		}
+	}
+}
+
+func TestPruneLiveWindow(t *testing.T) {
+	l := newLayout(t)
+	p7 := writeLive(t, l, "zt-events", day(2026, 12, 7, 1), "2026-12-07 01:00:00 [info] a")
+	p8 := writeLive(t, l, "zt-events", day(2026, 12, 8, 1), "2026-12-08 01:00:00 [info] a")
+
+	removed, err := PruneLive(l, day(2026, 12, 8, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 0 {
+		t.Fatalf("nothing should be removed at 03:00 (12h window still crosses midnight): %v", removed)
+	}
+	if _, err := os.Stat(p7); err != nil {
+		t.Fatal("day-7 live must still exist at 03:00")
+	}
+
+	removed, err = PruneLive(l, day(2026, 12, 8, 14))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0] != "2026-12-07" {
+		t.Fatalf("removed = %v, want [2026-12-07]", removed)
+	}
+	if _, err := os.Stat(p7); !os.IsNotExist(err) {
+		t.Fatal("day-7 live should be gone after 13:00")
+	}
+	if _, err := os.Stat(p8); err != nil {
+		t.Fatal("today's live must be kept")
+	}
+}
+
+func TestCatchUpBuildsAndReportsMissing(t *testing.T) {
+	l := newLayout(t)
+	writeLive(t, l, "zt-events", day(2026, 12, 7, 2), "2026-12-07 02:00:00 [info] a")
+	built, missing, err := CatchUp(l, day(2026, 12, 8, 9), Header{PackageName: "com.flclashtier"}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(built) != 1 || built[0].Day != "2026-12-07" {
+		t.Fatalf("built = %+v", built)
+	}
+	found := false
+	for _, m := range missing {
+		if m == "2026-12-06" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("2026-12-06 should be reported missing: %v", missing)
+	}
+	if _, err := os.Stat(ArchivePath(l, day(2026, 12, 7, 0))); err != nil {
+		t.Fatal("archive for 12-07 should exist")
+	}
+}
+
+func TestCatchUpRespectsMaxBackfill(t *testing.T) {
+	l := newLayout(t)
+	for d := 4; d <= 7; d++ {
+		writeLive(t, l, "zt-events", time.Date(2026, 12, d, 1, 0, 0, 0, time.UTC),
+			time.Date(2026, 12, d, 1, 0, 0, 0, time.UTC).Format("2006-01-02 15:04:05")+" [info] a")
+	}
+	built, _, err := CatchUp(l, day(2026, 12, 8, 9), Header{PackageName: "com.flclashtier"}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(built) != 2 {
+		t.Fatalf("built %d days, want maxBackfill=2: %+v", len(built), built)
+	}
+}
