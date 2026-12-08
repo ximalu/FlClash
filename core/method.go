@@ -363,6 +363,14 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 		resetDiagLogs()
 		response.success(true)
 		return
+	case archiveLogsMethod:
+		// 日志归档：格式/上传/校验全在 core/archive，这里只负责清零（#95）。
+		params := ArchiveParams{}
+		if !decodeMethodArguments(call, response, &params) {
+			return
+		}
+		response.success(archiveLogs(params))
+		return
 	case setZeroTierConfigMethod:
 		// 组网偏好的单写入点（A1/A2）：只改给出的字段，保留另一个。
 		// 关掉组网不清 ID，改 ID 不改「已停用」；下次启动 VPN 生效。

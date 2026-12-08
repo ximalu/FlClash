@@ -126,6 +126,9 @@ const (
 	// resetLogs：日志导出成功后清空本机日志文件（datapath + events），
 	// 让每次导出只包含上次导出之后的新内容（#79，2026-12-03）。
 	resetLogsMethod CoreMethod = "resetLogs"
+	// archiveLogs：日志归档的唯一实现（组包 + gzip + PUT + 回读校验 + 成功后清零）。
+	// UI 按钮与广播触发都走它，见 #95。
+	archiveLogsMethod CoreMethod = "archiveLogs"
 
 	// setZeroTierConfig 是 zerotier.json 的唯一写入点（A1/A2）：
 	// 局部更新 network-id / enabled，保留另一个字段。
