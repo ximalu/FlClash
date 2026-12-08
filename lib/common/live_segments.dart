@@ -1,0 +1,127 @@
+import 'dart:async';
+import 'dart:io';
+
+/// 12h 分卷（`logs/live/<stream>-<YYYYMMDD>-<0|1>.log`）的读取与窗口筛选。
+///
+/// 为什么单独一个文件：这段逻辑要能被单测覆盖，而「上传时恰好换卷」正是它最容易
+/// 出错的地方 —— 列表拿到之后、读取之前新卷出现，只读一遍就会漏掉它。
+///
+/// 两个约定（与 Go 侧 logarchive 一致，不许各写一套）：
+/// 1. 文件名里的日期/半卷是 **UTC**（Android 上 Go 的 Local 就是 UTC）；
+/// 2. 0 = 00:00–11:59 UTC，1 = 12:00–23:59 UTC。
+class LiveSegment {
+  final String name;
+  final String stream;
+  final DateTime dayUtc;
+  final int half;
+  final String text;
+
+  const LiveSegment({
+    required this.name,
+    required this.stream,
+    required this.dayUtc,
+    required this.half,
+    required this.text,
+  });
+
+  DateTime get startUtc => dayUtc.add(Duration(hours: half * 12));
+  DateTime get endUtc => startUtc.add(const Duration(hours: 12));
+  int get bytes => text.length;
+
+  /// 首/末时间戳（原样返回，不改时区）：与 archive 包的 ScanRange 同形。
+  (String, String) get range {
+    String first = '-';
+    String last = '-';
+    for (final line in text.split('\n')) {
+      final m = _lineTs.firstMatch(line);
+      if (m == null) continue;
+      if (first == '-') first = m.group(1)!;
+      last = m.group(1)!;
+    }
+    return (first, last);
+  }
+
+  static final _nameRe = RegExp(r'^(.+)-(\d{8})-([01])\.log$');
+  static final _lineTs = RegExp(
+    r'^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2})',
+  );
+
+  /// 解析文件名；名字不合规返回 null（例如 `.log.1` 历史档不会被当成当日分卷）。
+  static LiveSegment? parseName(String name, {String text = ''}) {
+    final m = _nameRe.firstMatch(name);
+    if (m == null) return null;
+    final d = m.group(2)!;
+    final year = int.tryParse(d.substring(0, 4));
+    final month = int.tryParse(d.substring(4, 6));
+    final day = int.tryParse(d.substring(6, 8));
+    if (year == null || month == null || day == null) return null;
+    final dayUtc = DateTime.utc(year, month, day);
+    if (dayUtc.month != month || dayUtc.day != day) return null;
+    return LiveSegment(
+      name: name,
+      stream: m.group(1)!,
+      dayUtc: dayUtc,
+      half: int.parse(m.group(3)!),
+      text: text,
+    );
+  }
+}
+
+/// 分卷的时间窗是否与 [fromUtc, toUtc) 相交（用来决定「最近 12 小时」到底含哪些卷）。
+bool intersects(LiveSegment s, DateTime fromUtc, DateTime toUtc) =>
+    s.startUtc.isBefore(toUtc) && s.endUtc.isAfter(fromUtc);
+
+/// 读取 [dir] 下与窗口相交的分卷。
+///
+/// 为什么默认读两遍：上传的一瞬间可能正好跨过 12:00，新半卷在「列目录之后、
+/// 读取之前」出现。第二遍只读新出现的文件（按名字去重），所以：
+///   - 换卷不会漏掉新卷；
+///   - 已读过的文件不会重复计入（也不会读到两倍内容）。
+/// 文件是 append-only 的，读到的永远是某个前缀；header 里的 bytes 让「尾部是否
+/// 读到」可以事后核对，不假装读到了完整卷。
+Future<List<LiveSegment>> collectLiveSegments(
+  Directory dir, {
+  required DateTime fromUtc,
+  required DateTime toUtc,
+  int passes = 2,
+  Duration passDelay = const Duration(milliseconds: 120),
+  Future<void> Function(int completedPass)? onPass,
+}) async {
+  final seen = <String, LiveSegment>{};
+  for (var pass = 0; pass < passes; pass++) {
+    List<FileSystemEntity> entries;
+    try {
+      entries = await dir.list().toList();
+    } on FileSystemException {
+      return seen.values.toList();
+    }
+    for (final f in entries.whereType<File>()) {
+      final name = f.uri.pathSegments.last;
+      final meta = LiveSegment.parseName(name);
+      if (meta == null || seen.containsKey(name)) continue;
+      if (!intersects(meta, fromUtc, toUtc)) continue;
+      String text;
+      try {
+        text = await f.readAsString();
+      } on FileSystemException {
+        continue;
+      }
+      seen[name] = LiveSegment(
+        name: meta.name,
+        stream: meta.stream,
+        dayUtc: meta.dayUtc,
+        half: meta.half,
+        text: text,
+      );
+    }
+    if (pass + 1 < passes) {
+      if (onPass != null) {
+        await onPass(pass);
+      } else if (passDelay > Duration.zero) {
+        await Future<void>.delayed(passDelay);
+      }
+    }
+  }
+  final out = seen.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  return out;
+}

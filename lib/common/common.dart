@@ -18,6 +18,7 @@ export 'javascript.dart';
 export 'keyboard.dart';
 export 'launch.dart';
 export 'link.dart';
+export 'live_segments.dart';
 export 'lock.dart';
 export 'log_retention.dart';
 export 'measure.dart';

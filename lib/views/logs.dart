@@ -137,15 +137,33 @@ class _LogsViewState extends ConsumerState<LogsView> {
         auxLogs.add(_AuxLog(entry.$1, entry.$2, text));
       }
     }
-    var logString = _buildExportHeader(filteredLogs, scopeName, auxLogs);
+    // 新分卷（logs/live/*）：最近 12 小时的实时证据。窗口用 UTC 计算 —— 文件名里
+    // 的日期/半卷就是 UTC（Android 上 Go 的 Local 就是 UTC），两边必须同一基准。
+    final toUtc = DateTime.now().toUtc();
+    final fromUtc = toUtc.subtract(const Duration(hours: 12));
+    final home = await appPath.homeDirPath;
+    // 读两遍：上传的一瞬可能正好跨过 12:00，新半卷在「列目录之后、读取之前」出现。
+    final liveSegments = await collectLiveSegments(
+      Directory('$home/logs/live'),
+      fromUtc: fromUtc,
+      toUtc: toUtc,
+    );
+    var logString = _buildExportHeader(
+      filteredLogs,
+      scopeName,
+      auxLogs,
+      liveSegments,
+    );
     logString += await encodeLogsTask(filteredLogs);
     for (final aux in auxLogs) {
       logString += '\n\n===== ${aux.title} =====\n${aux.text}';
     }
+    for (final seg in liveSegments) {
+      logString += '\n\n===== live: ${seg.name} =====\n${seg.text}';
+    }
     // 导出的完整包写在 App 私有 logs/export/（持久目录，不是 tmp）：
     // 即使保存到本地或上传 WebDAV 失败，这份文件仍留在手机上，可以再导一次；
     // 也正因为它在，「清空滚动日志」不会让数据消失（#79）。
-    final home = await appPath.homeDirPath;
     final exportDir = Directory('$home/logs/export');
     await exportDir.create(recursive: true);
     final now = DateTime.now();
@@ -282,6 +300,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
     List<Log> logs,
     String scopeName,
     List<_AuxLog> auxLogs,
+    List<LiveSegment> live,
   ) {
     final info = globalState.packageInfo;
     final buffer = StringBuffer()
@@ -304,6 +323,17 @@ class _LogsViewState extends ConsumerState<LogsView> {
     buffer.writeln('auxCount: ${auxLogs.length}');
     for (final aux in auxLogs) {
       buffer.writeln(aux.summaryLine());
+    }
+    // 新分卷（logs/live/*）：0.9.45 起的结构化事实来源。与旧滚动文件并存 ——
+    // 旧文件是尚未迁移的原始明细，分卷是事实 + incident 段；两边都要带上。
+    buffer.writeln('logFormatVersion: 3');
+    buffer.writeln('logVerbosity: brief');
+    buffer.writeln('liveCount: ${live.length}');
+    for (final seg in live) {
+      final (first, last) = seg.range;
+      buffer.writeln(
+        'live: ${seg.name} bytes=${seg.bytes} first=$first last=$last',
+      );
     }
     buffer.writeln('===== end of header =====');
     return buffer.toString();
