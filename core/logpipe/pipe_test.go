@@ -150,6 +150,37 @@ func TestEventAndCriticalReachTheirStreams(t *testing.T) {
 	}
 }
 
+// 行首时间必须是 UTC（与现有 Go 侧日志一致）；注入一个 +08:00 的时钟验证换算。
+func TestLinePrefixIsUTC(t *testing.T) {
+	cst := time.FixedZone("CST", 8*3600)
+	clk := newClock(time.Date(2026, 12, 8, 23, 30, 0, 0, cst))
+	root := t.TempDir()
+	m := &memSink{}
+	p, err := New(Config{
+		Layout: logarchive.Layout{
+			LiveDir:    root + "/live",
+			ArchiveDir: root + "/archive",
+			Location:   time.UTC,
+		},
+		RunID:        1,
+		Now:          clk.Now,
+		Mono:         clk.Now,
+		NewSink:      func(Stream) logring.Sink { return m },
+		CloseTimeout: time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Event(Events, "T", "x")
+	if err := p.Close("test"); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	// 2026-12-08 23:30 CST == 2026-12-08 15:30 UTC
+	if !strings.HasPrefix(m.all(), "2026-12-08 15:30:00") {
+		t.Fatalf("line prefix should be UTC, got %q", m.all()[:30])
+	}
+}
+
 func TestDeepWritesRingOnly(t *testing.T) {
 	h := newHarness(t, nil)
 	if !h.p.Deep("DEEP", "paths=%d", 2) {

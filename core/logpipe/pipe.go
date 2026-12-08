@@ -216,7 +216,10 @@ func (p *Pipeline) buildLine(tag, format string, args ...any) []byte {
 	})
 
 	line := make([]byte, 0, 256)
-	line = now.AppendFormat(line, "2006-01-02 15:04:05")
+	// 行首时间必须是 **UTC**：现有 Go 侧日志（`[ZT] datapath` 等）就是 UTC，而 Dart
+	// 的 `dateTime` 是本地时间；取件端靠 _TS_DP 对 datapath 行做 +8h 换算。管线再引入
+	// 一套本地刻度，同一份文件就会出现两种时间基准——这是分析阶段最难发现的一类错。
+	line = now.UTC().AppendFormat(line, "2006-01-02 15:04:05")
 	line = append(line, ' ', '[')
 	line = append(line, tag...)
 	line = append(line, ']', ' ')
