@@ -1671,8 +1671,33 @@ func (e *Engine) PeerSnapshot() PeerSnapshot {
 		n = len(raw.peers)
 	}
 	peers := make([]PeerStatus, 0, n)
+	nowMs := time.Now().UnixMilli()
 	for i := 0; i < n; i++ {
 		p := raw.peers[i]
+		paths := make([]PathStatus, 0, int(p.pathDetailCount))
+		for j := 0; j < int(p.pathDetailCount) && j < len(p.pathDetail); j++ {
+			d := p.pathDetail[j]
+			ps := PathStatus{
+				Addr:            C.GoString(&d.addr[0]),
+				Port:            uint16(d.port),
+				Family:          int(d.family),
+				Scope:           int(d.scope),
+				Preferred:       d.preferred != 0,
+				LocalSocket:     uint64(d.localSocket),
+				LocalPort:       uint32(d.localPort),
+				LastSendAtMs:    int64(d.lastSendMs),
+				LastReceiveAtMs: int64(d.lastReceiveMs),
+				TxAgeMs:         -1,
+				RxAgeMs:         -1,
+			}
+			if ps.LastSendAtMs > 0 {
+				ps.TxAgeMs = nowMs - ps.LastSendAtMs
+			}
+			if ps.LastReceiveAtMs > 0 {
+				ps.RxAgeMs = nowMs - ps.LastReceiveAtMs
+			}
+			paths = append(paths, ps)
+		}
 		peers = append(peers, PeerStatus{
 			Address:   formatNodeAddress(uint64(p.address)),
 			LatencyMs: int(p.latencyMs),
@@ -1686,6 +1711,8 @@ func (e *Engine) PeerSnapshot() PeerSnapshot {
 			PathsWithRx:     int(p.pathsWithRx),
 			LastReceiveAtMs: int64(p.lastReceiveMs),
 			LastSendAtMs:    int64(p.lastSendMs),
+			PathsOmitted:    int(p.pathsOmitted),
+			Paths:           paths,
 		})
 	}
 	snap := PeerSnapshot{Peers: peers, Known: true, Total: len(peers)}

@@ -43,15 +43,15 @@ type RuntimeStatus struct {
 	FrameStalls    *int   `json:"frameStalls,omitempty"`
 
 	// ---- 物理 socket / 自愈 ----
-	UDPPort          *int    `json:"udpPort,omitempty"`
-	SocketGen        *uint64 `json:"socketGen,omitempty"`
+	UDPPort   *int    `json:"udpPort,omitempty"`
+	SocketGen *uint64 `json:"socketGen,omitempty"`
 	// NodeGen：C 侧 ZT Node 被创建的次数（1 = 首次启动）。与 SocketGen 分开
 	// 看才能区分「只换了 socket」和「真的重建了 node」——2026-11-19 实机
 	// 日志里 socketGen 涨到 20 而 node / 业务帧始终没恢复。
 	NodeGen *uint64 `json:"nodeGen,omitempty"`
 	// NodeRestarts：为数据面僵死重建 ZT Node 的次数（watchdog 升级档）。
-	NodeRestarts *int `json:"nodeRestarts,omitempty"`
-	SelfHealAttempts *int    `json:"selfHealAttempts,omitempty"` // 发起重建的次数
+	NodeRestarts     *int `json:"nodeRestarts,omitempty"`
+	SelfHealAttempts *int `json:"selfHealAttempts,omitempty"` // 发起重建的次数
 	// SocketRebuildSuccesses = RebuildSocket 返回 nil 的次数（fd 换成）。
 	// **不等于链路恢复**，强区分：恢复看 LinkRecovery*。
 	SocketRebuildSuccesses *int `json:"socketRebuildSuccesses,omitempty"`
@@ -146,6 +146,34 @@ type PeerStatus struct {
 	PathsWithRx     int    `json:"pathsWithRx,omitempty"`
 	LastReceiveAtMs int64  `json:"lastReceiveAtMs,omitempty"`
 	LastSendAtMs    int64  `json:"lastSendAtMs,omitempty"`
+
+	// PathsOmitted > 0 表示 core 报告的 path 数超过 FLCLASHTIER_ZT_MAX_PATHS_PER_PEER，
+	// 尾部没有导出（不允许静默丢弃）。
+	PathsOmitted int `json:"pathsOmitted,omitempty"`
+
+	// Paths 是逐 path 原始证据（9.1 导出）。字段直接从 ZT_PeerPhysicalPath 拷贝，
+	// 不做任何判定：
+	//   - lastSendAtMs 会被真实发送和 14 s 心跳/reprobe 定时器共同推进，
+	//     不能当作“这个 path 发过数据帧”的证据；
+	//   - lastReceiveAtMs 只在 hop==0（直连）包上刷新，中继帧不会更新它；
+	//   - expired 恒为 0（Node::peers() 只拷贝通过 Path::valid() 的 path）；
+	//   - txAgeMs / rxAgeMs 在对应时间戳为 0 时为 -1（“从未”），不是 0。
+	Paths []PathStatus `json:"paths,omitempty"`
+}
+
+// PathStatus 是单条物理路径的原始快照（身份见文档：socketGen + localSocket + addr）。
+type PathStatus struct {
+	Addr            string `json:"addr"`
+	Port            uint16 `json:"port"`
+	Family          int    `json:"family"` // 4 / 6 / 0(unknown)
+	Scope           int    `json:"scope"`
+	Preferred       bool   `json:"preferred"`
+	LocalSocket     uint64 `json:"localSocket"`
+	LocalPort       uint32 `json:"localPort"`
+	LastSendAtMs    int64  `json:"lastSendAtMs"`
+	LastReceiveAtMs int64  `json:"lastReceiveAtMs"`
+	TxAgeMs         int64  `json:"txAgeMs"`
+	RxAgeMs         int64  `json:"rxAgeMs"`
 }
 
 // ---------------------------------------------------------------------------

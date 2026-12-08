@@ -228,6 +228,32 @@ int flclashtier_zt_multicast_unsubscribe(uint64_t nwid, uint64_t multicastGroup,
 //   Also note: Node::peers() only copies paths passing Path::valid(), so
 //   `expired` is always 0 here and expired paths never appear at all.
 #define FLCLASHTIER_ZT_MAX_PEERS 64
+// Per-peer path detail cap. ZT_MAX_PEER_NETWORK_PATHS is 64 and
+// FLCLASHTIER_ZT_MAX_PEERS is 64, so a full expansion would be 4096 rows per
+// snapshot. We export at most 8 rows per peer and report the rest in
+// pathsOmitted (never silently dropped).
+#define FLCLASHTIER_ZT_MAX_PATHS_PER_PEER 8
+
+// One physical path as the core reports it. Raw evidence only:
+// - lastSendMs is written by BOTH real sends and the 14 s heartbeat / reprobe
+//   timer (Peer::doPingAndKeepalive -> Path::sent), so it is NOT proof that a
+//   data frame went out on this path.
+// - lastReceiveMs is refreshed only for hop==0 (direct) packets; a relayed
+//   frame does not update it (Peer::received, Peer.cpp).
+// - expired is always 0 here: Node::peers() drops paths failing Path::valid().
+typedef struct {
+    char     addr[64];       // remote IP as text ("?" if unprintable)
+    uint16_t port;           // remote port, host order
+    uint8_t  family;         // 4 / 6 / 0 (unknown)
+    uint8_t  scope;          // ZT_InetAddressScope
+    uint8_t  preferred;      // 1 = the core would currently pick this path
+    uint8_t  pad_[3];
+    uint64_t localSocket;    // core's PhySocket id (same value as ZT_PeerPhysicalPath.localSocket)
+    uint32_t localPort;
+    uint32_t pad2_;
+    uint64_t lastSendMs;     // 0 = never
+    uint64_t lastReceiveMs;  // 0 = never
+} flclashtier_zt_path;
 
 typedef struct {
     uint64_t address;        // 40-bit node address
@@ -241,6 +267,9 @@ typedef struct {
     uint32_t pathsWithRx;    // subset that received at least one packet
     uint64_t lastReceiveMs;  // newest path lastReceive (0 = never)
     uint64_t lastSendMs;     // newest path lastSend (0 = never)
+    uint32_t pathDetailCount; // rows written to pathDetail[] (<= cap)
+    uint32_t pathsOmitted;    // pathCount - pathDetailCount (never silently dropped)
+    flclashtier_zt_path pathDetail[FLCLASHTIER_ZT_MAX_PATHS_PER_PEER];
 } flclashtier_zt_peer;
 
 typedef struct {

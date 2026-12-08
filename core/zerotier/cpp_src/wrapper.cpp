@@ -613,6 +613,8 @@ int flclashtier_zt_peers_export(flclashtier_zt_peer_list* out) {
       unsigned int pc = p->pathCount;
       if (pc > ZT_MAX_PEER_NETWORK_PATHS) pc = ZT_MAX_PEER_NETWORK_PATHS;
       d->pathCount = pc;
+      d->pathDetailCount = 0;
+      d->pathsOmitted = 0;
 
       for (unsigned int j = 0; j < pc; ++j) {
         const ZT_PeerPhysicalPath& path = p->paths[j];
@@ -620,6 +622,45 @@ int flclashtier_zt_peers_export(flclashtier_zt_peer_list* out) {
         if (path.lastReceive > 0) d->pathsWithRx++;
         if (path.lastReceive > d->lastReceiveMs) d->lastReceiveMs = path.lastReceive;
         if (path.lastSend > d->lastSendMs) d->lastSendMs = path.lastSend;
+
+        // Per-path detail (9.1 export). Raw fields only: no direct/relay
+        // verdict, no liveness threshold. Truncation is counted in
+        // pathsOmitted instead of silently dropping the tail.
+        if (d->pathDetailCount < FLCLASHTIER_ZT_MAX_PATHS_PER_PEER) {
+          flclashtier_zt_path* o = &d->pathDetail[d->pathDetailCount++];
+          memset(o, 0, sizeof(*o));
+          o->scope = (uint8_t)path.scope;
+          o->preferred = path.preferred ? 1 : 0;
+          o->localSocket = path.localSocket;
+          o->localPort = path.localPort;
+          o->lastSendMs = path.lastSend;
+          o->lastReceiveMs = path.lastReceive;
+          const struct sockaddr* sa =
+              reinterpret_cast<const struct sockaddr*>(&path.address);
+          if (sa->sa_family == AF_INET) {
+            const struct sockaddr_in* s4 =
+                reinterpret_cast<const struct sockaddr_in*>(sa);
+            if (inet_ntop(AF_INET, &s4->sin_addr, o->addr, sizeof(o->addr))) {
+              o->family = 4;
+              o->port = ntohs(s4->sin_port);
+            } else {
+              snprintf(o->addr, sizeof(o->addr), "?");
+            }
+          } else if (sa->sa_family == AF_INET6) {
+            const struct sockaddr_in6* s6 =
+                reinterpret_cast<const struct sockaddr_in6*>(sa);
+            if (inet_ntop(AF_INET6, &s6->sin6_addr, o->addr, sizeof(o->addr))) {
+              o->family = 6;
+              o->port = ntohs(s6->sin6_port);
+            } else {
+              snprintf(o->addr, sizeof(o->addr), "?");
+            }
+          } else {
+            snprintf(o->addr, sizeof(o->addr), "?");
+          }
+        } else {
+          d->pathsOmitted++;
+        }
       }
       out->count++;
     }
