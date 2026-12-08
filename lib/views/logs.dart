@@ -92,24 +92,175 @@ class _LogsViewState extends ConsumerState<LogsView> {
       ? ref.read(ztLogsProvider).list
       : _logsStateNotifier.value.list;
 
-  Future<void> _handleClear() async {
-    // 2026-11-27 改语义：清空只清「界面里看得到的列表」，**不再截断诊断文件**。
-    // 旧实现会把 zt-datapath.log / zt-diag.log / app-diag.log 一起清零 ——
-    // 一次误点就等于把几十小时的证据删掉，而且不可恢复。文件交给自动滚动管。
-    if (_scope == _LogScope.zeroTier) {
-      ref.read(ztLogsProvider.notifier).clear();
-    } else {
-      final notifier = ref.read(logsProvider.notifier);
-      // 保留原 maxLength：FixedList(0) 会把容量设成 0，之后新日志全被 truncate 丢弃
-      notifier.value = FixedList(notifier.value.maxLength);
-      _logs = [];
-      _logsStateNotifier.value = _logsStateNotifier.value.copyWith(
-        logs: const [],
-      );
-    }
+  /// 删除**全部**本地日志（隐私入口）。
+  ///
+  /// 为什么不能在这里递归删除：新分卷由原生写端持有句柄，删完下一行写入会把它重建
+  /// 出来，用户会看到「已删除」之后又出现文件。原生侧的顺序是「先关管线 → 清旧存储
+  /// → 删三个目录」，本方法只负责发指令和清界面列表。
+  Future<void> _handleDeleteAllLogs() async {
+    final appLocalizations = context.appLocalizations;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(appLocalizations.deleteAllLogs),
+        content: Text(appLocalizations.deleteAllLogsConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(appLocalizations.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(appLocalizations.delete),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final done = await coreController.wipeLogs();
+    // 原生删完之后，界面上的列表也要清 —— 否则用户看到的是已删的条目。
+    ref.read(ztLogsProvider.notifier).clear();
+    final notifier = ref.read(logsProvider.notifier);
+    notifier.value = FixedList(notifier.value.maxLength);
+    _logs = [];
+    _logsStateNotifier.value = _logsStateNotifier.value.copyWith(
+      logs: const [],
+    );
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
     }
+    if (!mounted) return;
+    context.showNotifier(
+      done ? appLocalizations.deleteAllLogs : appLocalizations.tip,
+    );
+  }
+
+  /// 日归档：按 archiveDate 导出**完整一天**的分卷。
+  ///
+  /// 与手动上传刻意分开：时间范围不同（整天 vs 最近 12h）、exportTrigger 不同
+  /// （archive vs manual），而且归档**不删 live、不动内存缓冲** —— 归档成功不代表
+  /// 实时证据可以清理。
+  Future<File?> _buildArchiveFile(DateTime dayUtc) async {
+    final home = await appPath.homeDirPath;
+    final segs = await collectDaySegments(
+      Directory('$home/logs/live'),
+      dayUtc,
+    );
+    if (segs.isEmpty) return null;
+    String two(int v) => v.toString().padLeft(2, '0');
+    final day =
+        '${dayUtc.year.toString().padLeft(4, '0')}-${two(dayUtc.month)}-${two(dayUtc.day)}';
+    final info = globalState.packageInfo;
+    final b = StringBuffer()
+      ..writeln('===== FlClashTier log export =====')
+      ..writeln('appVersion: ${info.fullVersion}')
+      ..writeln('packageName: ${info.packageName}')
+      ..writeln('exportedAt: ${DateTime.now().showFull}')
+      ..writeln('scope: archive')
+      ..writeln(
+        'platform: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+      )
+      ..writeln('archiveDate: $day')
+      ..writeln('logFormatVersion: 3')
+      ..writeln('logVerbosity: brief')
+      ..writeln('liveCount: ${segs.length}');
+    for (final seg in segs) {
+      final (first, last) = seg.range;
+      b.writeln('live: ${seg.name} bytes=${seg.bytes} first=$first last=$last');
+    }
+    b.writeln('exportTrigger: archive');
+    b.writeln('===== end of header =====');
+    for (final seg in segs) {
+      b.write('\n\n===== live: ${seg.name} =====\n${seg.text}');
+    }
+
+    final exportDir = Directory('$home/logs/export');
+    await exportDir.create(recursive: true);
+    final plain = File('${exportDir.path}/.FlClashTier-archive-$day.log');
+    await plain.safeWriteAsString(b.toString());
+    final gz = File('${exportDir.path}/FlClashTier-archive-$day.log.gz');
+    if (await gz.exists()) {
+      await gz.safeDelete();
+    }
+    await plain.openRead().transform(gzip.encoder).pipe(gz.openWrite());
+    await plain.safeDelete();
+    return gz;
+  }
+
+  Future<void> _handleArchiveToWebDav() async {
+    final appLocalizations = context.appLocalizations;
+    final dav = ref.read(davSettingProvider);
+    if (dav == null || dav.uri.trim().isEmpty || dav.user.trim().isEmpty) {
+      context.showNotifier(appLocalizations.pleaseBindWebDAV);
+      return;
+    }
+    final home = await appPath.homeDirPath;
+    final days = await availableArchiveDays(Directory('$home/logs/live'));
+    if (!mounted) return;
+    if (days.isEmpty) {
+      context.showNotifier(appLocalizations.archiveNoDays);
+      return;
+    }
+    String two(int v) => v.toString().padLeft(2, '0');
+    String label(DateTime d) =>
+        '${d.year}-${two(d.month)}-${two(d.day)}';
+    final picked = await showDialog<DateTime>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(appLocalizations.archiveSelectDay),
+        children: [
+          for (final d in days.take(7))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, d),
+              child: Text(label(d)),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+
+    _showProgressDialog(appLocalizations.uploadingLogs);
+    var closed = false;
+    void closeDialog() {
+      if (closed) return;
+      closed = true;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      if (navigator.canPop()) {
+        navigator.pop();
+      }
+    }
+
+    try {
+      final file = await _buildArchiveFile(picked);
+      if (file == null) {
+        closeDialog();
+        if (mounted) context.showNotifier(appLocalizations.archiveNoDays);
+        return;
+      }
+      await DAVClient(dav).uploadLog(file.path, _remoteArchiveName(picked));
+      closeDialog();
+      if (!mounted) return;
+      context.showNotifier(appLocalizations.uploadSuccess);
+      // 归档成功**不**调用 resetLogs / _retainRecentMemoryLogs：
+      // 那是「手动上传」的语义，归档不能删除 live 证据。
+    } catch (e) {
+      closeDialog();
+      if (!mounted) return;
+      final isNetwork = e is TimeoutException || e is SocketException;
+      globalState.showMessage(
+        title: appLocalizations.tip,
+        message: TextSpan(
+          text: isNetwork
+              ? appLocalizations.networkUnreachable
+              : appLocalizations.uploadFailed,
+        ),
+      );
+    }
+  }
+
+  String _remoteArchiveName(DateTime dayUtc) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '$appName-archive-${dayUtc.year}-${two(dayUtc.month)}-${two(dayUtc.day)}.log.gz';
   }
 
   /// 导出内容（明文）+ 压缩产物（.gz）。保存与上传两个入口共用，避免两套打包逻辑。
@@ -480,10 +631,17 @@ class _LogsViewState extends ConsumerState<LogsView> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               FloatingActionButton.small(
-                heroTag: 'clear_logs',
-                tooltip: appLocalizations.clearLogs,
-                onPressed: _handleClear,
-                child: const Icon(Icons.delete_sweep_outlined),
+                heroTag: 'delete_all_logs',
+                tooltip: appLocalizations.deleteAllLogs,
+                onPressed: _handleDeleteAllLogs,
+                child: const Icon(Icons.delete_forever_outlined),
+              ),
+              const SizedBox(height: 12),
+              FloatingActionButton.small(
+                heroTag: 'archive_logs',
+                tooltip: appLocalizations.archiveLogs,
+                onPressed: _handleArchiveToWebDav,
+                child: const Icon(Icons.archive_outlined),
               ),
               const SizedBox(height: 12),
               FloatingActionButton.small(

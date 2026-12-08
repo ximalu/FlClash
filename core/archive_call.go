@@ -10,6 +10,9 @@ package main
 // 调用方：Dart 日志页按钮（manual）、Kotlin 广播接收器（broadcast）。
 
 import (
+	"os"
+	"path/filepath"
+
 	"core/archive"
 	"core/zerotier"
 
@@ -24,6 +27,34 @@ func init() {
 		}
 		zerotier.Infof(format, args...)
 	}
+}
+
+// wipeLogs 删除全部本地日志（隐私入口）：先关管线 → 删三个目录 → 清旧滚动存储。
+func wipeLogs() zerotier.LogWipeResult {
+	home := constant.Path.HomeDir()
+	res := zerotier.WipeLogs(home)
+	res.OldFiles = resetOldLogStore(home)
+	return res
+}
+
+// resetOldLogStore 清旧滚动存储（truncate 当前文件 + 删 .1），返回清到的非空文件数。
+// 这些文件各自有独立写端，不能交给 Dart 递归删除。
+func resetOldLogStore(home string) int {
+	n := 0
+	for _, name := range []string{
+		"zt-events.log", "zt-events.log.1",
+		"zt-datapath.log", "zt-datapath.log.1",
+		"zt-diag.log", "zt-diag.log.1",
+		"app-diag.log", "app-diag.log.1",
+	} {
+		if st, err := os.Stat(filepath.Join(home, "logs", name)); err == nil && st.Size() > 0 {
+			n++
+		}
+	}
+	zerotier.ResetEventLog()
+	resetDataPathLog()
+	resetDiagLogs()
+	return n
 }
 
 // ArchiveParams 是与 Dart / Kotlin 约定的入参（JSON）。

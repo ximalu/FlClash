@@ -92,6 +92,11 @@ mixin CoreInterface {
   /// 让每次导出只包含上次导出之后的新内容（#79，2026-12-03）。
   FutureOr<bool> resetLogs();
 
+  /// 删除**全部**本地日志（隐私入口）：旧滚动文件 + logs/live + logs/archive +
+  /// logs/export。原生侧先关日志管线再删，避免删完又被写端重建。
+  /// 删除后本次运行不再记录日志，重新连接 VPN 后恢复。
+  FutureOr<bool> wipeLogs();
+
   /// 组网偏好（A1/A2）：只改 `zerotier.json` 里给出的字段。
   /// 关掉组网不清 network-id；改 ID 也不改「已停用」。下次启动 VPN 生效。
   FutureOr<bool> setZeroTierConfig({String? networkId, bool? enabled});
@@ -421,6 +426,15 @@ abstract class CoreHandlerInterface with CoreInterface {
     final data = await _invokeMethod<bool>(
       method: CoreMethod.resetLogs,
       timeout: const Duration(seconds: 5),
+    );
+    return data ?? false;
+  }
+
+  @override
+  Future<bool> wipeLogs() async {
+    final data = await _invokeMethod<bool>(
+      method: CoreMethod.wipeLogs,
+      timeout: const Duration(seconds: 15),
     );
     return data ?? false;
   }

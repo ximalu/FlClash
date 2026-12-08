@@ -4674,6 +4674,26 @@ class AppLocalizations {
     return Intl.message('Clear logs', name: 'clearLogs', desc: '', args: []);
   }
 
+  String get deleteAllLogs {
+    return Intl.message('Delete all local logs', name: 'deleteAllLogs', desc: '', args: []);
+  }
+
+  String get deleteAllLogsConfirm {
+    return Intl.message('Deletes rolling logs, 12h segments and archives. This cannot be undone. New logs will still be written afterwards.', name: 'deleteAllLogsConfirm', desc: '', args: []);
+  }
+
+  String get archiveLogs {
+    return Intl.message('Upload day archive', name: 'archiveLogs', desc: '', args: []);
+  }
+
+  String get archiveSelectDay {
+    return Intl.message('Pick a day to archive', name: 'archiveSelectDay', desc: '', args: []);
+  }
+
+  String get archiveNoDays {
+    return Intl.message('No segments available for archiving', name: 'archiveNoDays', desc: '', args: []);
+  }
+
   /// `Static prototype - demo data, layout and state semantics only`
   String get networkPrototypeBanner {
     return Intl.message(

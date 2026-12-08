@@ -236,6 +236,11 @@ class CoreController {
     return _interface.resetLogs();
   }
 
+  /// 删除全部本地日志（含 12h 分卷、归档、导出包）。重新连接 VPN 后才恢复记录。
+  Future<bool> wipeLogs() {
+    return _interface.wipeLogs();
+  }
+
   /// 组网偏好：写 `zerotier.json`（保留另一个字段）。下次启动 VPN 生效。
   Future<bool> setZeroTierConfig({String? networkId, bool? enabled}) {
     return _interface.setZeroTierConfig(networkId: networkId, enabled: enabled);

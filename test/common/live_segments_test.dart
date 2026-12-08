@@ -102,4 +102,47 @@ void main() {
       expect(s.range, ('2026-12-08 01:00:00', '2026-12-08 02:00:00'));
     });
   });
+
+  group('archive day helpers', () {
+    test('collectDaySegments returns both halves of that day only', () async {
+      final dir = await Directory.systemTemp.createTemp('live_day');
+      addTearDown(() => dir.delete(recursive: true));
+      await File('${dir.path}/zt-events-20261207-1.log')
+          .writeAsString('2026-12-07 13:00:00 [ZT] prev\n');
+      await File('${dir.path}/zt-events-20261208-0.log')
+          .writeAsString('2026-12-08 01:00:00 [ZT] a\n');
+      await File('${dir.path}/zt-events-20261208-1.log')
+          .writeAsString('2026-12-08 13:00:00 [ZT] b\n');
+
+      final segs = await collectDaySegments(dir, DateTime.utc(2026, 12, 8));
+      expect(segs.map((s) => s.name), [
+        'zt-events-20261208-0.log',
+        'zt-events-20261208-1.log',
+      ]);
+    });
+
+    test('availableArchiveDays is newest first and skips stray files', () async {
+      final dir = await Directory.systemTemp.createTemp('live_days');
+      addTearDown(() => dir.delete(recursive: true));
+      for (final d in ['20261206', '20261208', '20261207']) {
+        await File('${dir.path}/zt-events-$d-0.log').writeAsString('x\n');
+      }
+      await File('${dir.path}/zt-events.log').writeAsString('x\n');
+      await File('${dir.path}/notes.txt').writeAsString('x\n');
+
+      final days = await availableArchiveDays(dir);
+      expect(days, [
+        DateTime.utc(2026, 12, 8),
+        DateTime.utc(2026, 12, 7),
+        DateTime.utc(2026, 12, 6),
+      ]);
+    });
+
+    test('availableArchiveDays on a missing dir returns empty', () async {
+      final days = await availableArchiveDays(
+        Directory('/nonexistent/flclash/live'),
+      );
+      expect(days, isEmpty);
+    });
+  });
 }

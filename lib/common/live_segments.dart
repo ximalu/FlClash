@@ -71,14 +71,47 @@ class LiveSegment {
 bool intersects(LiveSegment s, DateTime fromUtc, DateTime toUtc) =>
     s.startUtc.isBefore(toUtc) && s.endUtc.isAfter(fromUtc);
 
+/// 某一天（UTC 日）的全部分卷，升序。归档入口用：时间范围是整个自然日。
+Future<List<LiveSegment>> collectDaySegments(
+  Directory dir,
+  DateTime dayUtc,
+) {
+  final start = DateTime.utc(dayUtc.year, dayUtc.month, dayUtc.day);
+  return collectLiveSegments(
+    dir,
+    fromUtc: start,
+    toUtc: start.add(const Duration(days: 1)),
+  );
+}
+
+/// 可归档的日期（降序，仅含真的有分卷的日子）。
+/// live 分卷在 D+1 13:00 被清掉，所以可归档窗口只在“昨天到今天”附近。
+Future<List<DateTime>> availableArchiveDays(Directory dir) async {
+  final days = <DateTime>{};
+  List<FileSystemEntity> entries;
+  try {
+    entries = await dir.list().toList();
+  } on FileSystemException {
+    return const [];
+  }
+  for (final f in entries.whereType<File>()) {
+    final meta = LiveSegment.parseName(f.uri.pathSegments.last);
+    if (meta == null) continue;
+    days.add(meta.dayUtc);
+  }
+  final out = days.toList()..sort((a, b) => b.compareTo(a));
+  return out;
+}
+
 /// 读取 [dir] 下与窗口相交的分卷。
 ///
 /// 为什么默认读两遍：上传的一瞬间可能正好跨过 12:00，新半卷在「列目录之后、
 /// 读取之前」出现。第二遍只读新出现的文件（按名字去重），所以：
 ///   - 换卷不会漏掉新卷；
 ///   - 已读过的文件不会重复计入（也不会读到两倍内容）。
-/// 文件是 append-only 的，读到的永远是某个前缀；header 里的 bytes 让「尾部是否
-/// 读到」可以事后核对，不假装读到了完整卷。
+/// 文件是 append-only 的，读到的永远是某个前缀。header 里的 `bytes=` 只证明
+/// “这份导出里该段实际包含多少字节”，可以用它对账 header 与正文、识别截断；
+/// **不能**当作“该卷完整”的证明 —— 活动卷在导出时本来就没有固定终态。
 Future<List<LiveSegment>> collectLiveSegments(
   Directory dir, {
   required DateTime fromUtc,

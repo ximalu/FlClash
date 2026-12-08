@@ -273,6 +273,11 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "clearData": MessageLookupByLibrary.simpleMessage("Очистить данные"),
     "clearLogs": MessageLookupByLibrary.simpleMessage("Очистить журнал"),
+    "deleteAllLogs": MessageLookupByLibrary.simpleMessage("Удалить все локальные журналы"),
+    "deleteAllLogsConfirm": MessageLookupByLibrary.simpleMessage("Удаляет старые журналы, 12-часовые сегменты и архивы. Отменить нельзя. Новые журналы будут записываться."),
+    "archiveLogs": MessageLookupByLibrary.simpleMessage("Загрузить дневной архив"),
+    "archiveSelectDay": MessageLookupByLibrary.simpleMessage("Выберите день для архива"),
+    "archiveNoDays": MessageLookupByLibrary.simpleMessage("Нет сегментов для архива"),
     "clipboardExport": MessageLookupByLibrary.simpleMessage(
       "Экспорт в буфер обмена",
     ),

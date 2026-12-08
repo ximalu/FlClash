@@ -129,6 +129,9 @@ const (
 	// archiveLogs：日志归档的唯一实现（组包 + gzip + PUT + 回读校验 + 成功后清零）。
 	// UI 按钮与广播触发都走它，见 #95。
 	archiveLogsMethod CoreMethod = "archiveLogs"
+	// wipeLogs：删除全部本地日志（旧滚动文件 + logs/live + logs/archive + logs/export）。
+	// 必须先关日志管线再删，否则写端会把刚删的文件重建出来。
+	wipeLogsMethod CoreMethod = "wipeLogs"
 
 	// setZeroTierConfig 是 zerotier.json 的唯一写入点（A1/A2）：
 	// 局部更新 network-id / enabled，保留另一个字段。

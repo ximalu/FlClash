@@ -40,6 +40,7 @@ enum CoreMethod {
   rebuildZeroTierSocket,
   restartZeroTierNode,
   resetLogs,
+  wipeLogs,
   setZeroTierConfig,
 }
 
