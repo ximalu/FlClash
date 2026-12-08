@@ -34,6 +34,16 @@ class Logs extends _$Logs with AutoDisposeNotifierMixin {
     }
     this.value = state.copyWith()..add(value);
   }
+
+  /// 与 [ZtLogs.retainRecent] 同义：导出成功后只留最近 [logExportOverlap]。
+  void retainRecent() {
+    final cutoff = DateTime.now().subtract(logExportOverlap);
+    state = retainSince(
+      state,
+      cutoff,
+      (log) => DateTime.tryParse(log.dateTime),
+    );
+  }
 }
 
 @Riverpod(keepAlive: true)

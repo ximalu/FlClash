@@ -74,6 +74,19 @@ class _LogsViewState extends ConsumerState<LogsView> {
     super.dispose();
   }
 
+  /// 内存缓冲也要裁：`coreController.resetLogs()` 只清磁盘文件，导出正文读的是
+  /// 内存列表。不裁的话下一份导出仍带整条缓冲（ZT ≈ 12 h），相邻两份大面积重叠。
+  /// 保留 [logExportOverlap] 作衔接段。
+  void _retainRecentMemoryLogs() {
+    if (_scope == _LogScope.zeroTier) {
+      ref.read(ztLogsProvider.notifier).retainRecent();
+      return;
+    }
+    ref.read(logsProvider.notifier).retainRecent();
+    _logs = ref.read(logsProvider).list;
+    _logsStateNotifier.value = _logsStateNotifier.value.copyWith(logs: _logs);
+  }
+
   /// 当前页签的内存列表（导出与清空都按页签作用）。
   List<Log> get _currentLogs => _scope == _LogScope.zeroTier
       ? ref.read(ztLogsProvider).list
@@ -181,6 +194,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
     context.showNotifier(appLocalizations.exportSuccess);
     // 提示之后才清空本机日志，下一次导出只含新增内容（#79）。
     unawaited(coreController.resetLogs());
+    _retainRecentMemoryLogs();
   }
 
   /// 导出并直接上传到备份里配置的 WebDAV（i3: /FlClashTier/logs/<文件名>.log.gz）。
@@ -211,6 +225,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       // 先提示上传成功，再清空本机日志（#79）：提示与清空分开，避免清理失败时
       // 用户看到「已清空」却不知道对端到底有没有收到。
       unawaited(coreController.resetLogs());
+      _retainRecentMemoryLogs();
     } catch (e) {
       closeDialog();
       if (!mounted) return;

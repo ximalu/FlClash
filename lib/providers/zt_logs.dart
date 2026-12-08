@@ -27,6 +27,22 @@ class ZtLogs extends Notifier<FixedList<Log>> {
     next.clear();
     state = next;
   }
+
+  /// 导出成功后裁掉已随导出上传的历史，只留 [logExportOverlap] 作衔接段。
+  ///
+  /// 磁盘文件由 coreController.resetLogs() 负责清；这里清的是导出正文的来源
+  /// —— 5000 条内存缓冲不清，下一份导出仍会带上约 12 h 全量。
+  void retainRecent() {
+    if (!ref.mounted) {
+      return;
+    }
+    final cutoff = DateTime.now().subtract(logExportOverlap);
+    state = retainSince(
+      state,
+      cutoff,
+      (log) => DateTime.tryParse(log.dateTime),
+    );
+  }
 }
 
 final ztLogsProvider = NotifierProvider<ZtLogs, FixedList<Log>>(ZtLogs.new);
