@@ -27,7 +27,7 @@ func BenchmarkRingAppendWrapped(b *testing.B) {
 	}
 }
 
-// 模拟数据面：只入队，不碰磁盘。
+// 模拟数据面：只入队，不碰磁盘（普通道）。
 func BenchmarkWriterOfferStorm(b *testing.B) {
 	w := NewWriter(nil, QueueSlots)
 	defer w.Close()
@@ -35,6 +35,17 @@ func BenchmarkWriterOfferStorm(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		w.Offer(benchLine)
+	}
+}
+
+// 关键道入队（含背压窗口检查）。
+func BenchmarkWriterOfferCritical(b *testing.B) {
+	w := NewWriter(nil, QueueSlots)
+	defer w.Close()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		w.OfferCritical(benchLine)
 	}
 }
 

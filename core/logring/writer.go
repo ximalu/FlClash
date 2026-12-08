@@ -8,11 +8,23 @@ import (
 	"time"
 )
 
-// QueueSlots 是异步写管道的默认容量（规格 §4：8,192 行）。
-const QueueSlots = 8192
-
-// maxFormatLen 是格式化时的内存上界；真正的 256 B 截断由 Ring 做并计数。
-const maxFormatLen = 4096
+// 队列容量。
+//
+// 为什么关键事件队列也是「有界」的：独立通道不等于不会丢。如果关键队列无界，
+// 上游持续涌入 + 消费者跟不上时，内存会被吃光 —— 那比丢日志更糟。所以分层
+// 保证是：
+//
+//   - 普通事件：允许丢，必计 Dropped；
+//   - 关键事件：不会被普通风暴挤占，在容量与正常速率边界内优先交付；
+//   - 关键队列自身也满：拒绝新行、计 CriticalDropped、记录首次溢出时刻，
+//     并开一个背压窗口把普通事件全部拒收（腾出消费者），绝不静默、绝不无界增长。
+const (
+	QueueSlots         = 8192 // 普通道（约 2 MB）
+	CriticalQueueSlots = 1024 // 关键道（约 256 KB）
+	maxFormatLen       = 4096 // 格式化内存上界；256 B 最终截断由 Ring 做
+	shedWindow         = 5 * time.Second
+	sinkRetryBackoff   = 50 * time.Millisecond
+)
 
 // Sink 是写端（文件、管道、测试桩）。必须在单个 goroutine 上被调用。
 type Sink interface {
@@ -20,37 +32,65 @@ type Sink interface {
 }
 
 // WriterStats 是写管道的自述统计（规格 §5 logDropped）。
+// 两道的丢弃分开计数 —— 把它们混成一个数会让「关键证据丢了」被普通丢包淹没。
 type WriterStats struct {
 	Enqueued uint64
 	Written  uint64
-	Dropped  uint64 // 队列满被丢弃（证据缺失必须可见）
+	Dropped  uint64 // 普通道丢弃（含满队与背压期拒收）
 	Failed   uint64 // 写端报错次数
 	QueueLen int
 	Capacity int
+
+	CriticalEnqueued uint64
+	CriticalWritten  uint64
+	CriticalDropped  uint64
+	CriticalQueueLen int
+	CriticalCapacity int
+	// CriticalOverflowAtMs 是首次溢出时刻（unix ms），0 = 从未溢出。
+	// 有它才能把「关键证据曾经不够用」变成可观测事实，而不是沉默。
+	CriticalOverflowAtMs int64
 }
 
-// Writer 是有界异步写管道：Offer 只做一次拷贝 + 非阻塞入队，绝不碰磁盘。
+// Writer 是有界异步写管道：两道队列 + 单消费者；Offer 只做一次拷贝 + 非阻塞入队。
 type Writer struct {
-	q    *Ring
+	q    *Ring // 普通道：满时丢新行
+	cq   *Ring // 关键道：满时丢新行 + 开背压
 	wake chan struct{}
 	done chan struct{}
 	w    sync.WaitGroup
 	once sync.Once
 	sink Sink
 
-	enqueued atomic.Uint64
-	written  atomic.Uint64
-	dropped  atomic.Uint64
-	failed   atomic.Uint64
+	enqueued    atomic.Uint64
+	written     atomic.Uint64
+	dropped     atomic.Uint64
+	failed      atomic.Uint64
+	critQueued  atomic.Uint64
+	critWritten atomic.Uint64
+	critDropped atomic.Uint64
+	overflowAt  atomic.Int64 // unix ms，0 = 从未
+	shedUntil   atomic.Int64 // unix ns，背压窗口结束时刻
 }
 
-// NewWriter 创建并启动写管道；sink 为 nil 时只计数不写。
+// NewWriter 用默认容量创建并启动写管道；sink 为 nil 时只计数不写。
 func NewWriter(sink Sink, queueSlots int) *Writer {
 	if queueSlots <= 0 {
 		queueSlots = QueueSlots
 	}
+	return newWriterLanes(sink, queueSlots, CriticalQueueSlots)
+}
+
+// newWriterLanes 允许测试缩小两道容量。
+func newWriterLanes(sink Sink, normalSlots, criticalSlots int) *Writer {
+	if normalSlots <= 0 {
+		normalSlots = QueueSlots
+	}
+	if criticalSlots <= 0 {
+		criticalSlots = CriticalQueueSlots
+	}
 	w := &Writer{
-		q:    NewRing(queueSlots),
+		q:    NewRing(normalSlots),
+		cq:   NewRing(criticalSlots),
 		wake: make(chan struct{}, 1),
 		done: make(chan struct{}),
 		sink: sink,
@@ -60,24 +100,49 @@ func NewWriter(sink Sink, queueSlots int) *Writer {
 	return w
 }
 
-// Offer 入队一行；返回 false 表示队列已满、这行已被丢弃。永不阻塞。
+// Offer 入队一行普通事件；返回 false 表示被丢弃（满队或背压期）。永不阻塞。
 func (w *Writer) Offer(line []byte) bool {
 	if len(line) == 0 {
 		return true
+	}
+	if until := w.shedUntil.Load(); until != 0 && time.Now().UnixNano() < until {
+		w.dropped.Add(1)
+		return false
 	}
 	if !w.q.TryAppend(line) {
 		w.dropped.Add(1)
 		return false
 	}
 	w.enqueued.Add(1)
-	select {
-	case w.wake <- struct{}{}:
-	default: // 已有待处理唤醒，合并
-	}
+	w.signal()
 	return true
 }
 
-// Close 抽干队列后停止。
+// OfferCritical 入队一行关键事件（S1/S2/S3、incident 段）。
+// 不受普通道风暴与背压影响；只有关键道自己也满时才会返回 false。
+func (w *Writer) OfferCritical(line []byte) bool {
+	if len(line) == 0 {
+		return true
+	}
+	if !w.cq.TryAppend(line) {
+		w.critDropped.Add(1)
+		w.noteOverflow()
+		return false
+	}
+	w.critQueued.Add(1)
+	w.signal()
+	return true
+}
+
+// noteOverflow 记录首次溢出时刻，并开启背压窗口：这段时间里普通事件全部拒收，
+// 把消费者让给关键道。背压是有界的（5 s），不会因为一次溢出永久静默。
+func (w *Writer) noteOverflow() {
+	now := time.Now()
+	w.overflowAt.CompareAndSwap(0, now.UnixMilli())
+	w.shedUntil.Store(now.Add(shedWindow).UnixNano())
+}
+
+// Close 抽干两道队列后停止（关键道优先）。
 func (w *Writer) Close() {
 	w.once.Do(func() { close(w.done) })
 	w.w.Wait()
@@ -85,14 +150,27 @@ func (w *Writer) Close() {
 
 // Stats 返回写管道统计。
 func (w *Writer) Stats() WriterStats {
-	s := w.q.Stats()
+	n, c := w.q.Stats(), w.cq.Stats()
 	return WriterStats{
-		Enqueued: w.enqueued.Load(),
-		Written:  w.written.Load(),
-		Dropped:  w.dropped.Load(),
-		Failed:   w.failed.Load(),
-		QueueLen: s.Len,
-		Capacity: s.Capacity,
+		Enqueued:             w.enqueued.Load(),
+		Written:              w.written.Load(),
+		Dropped:              w.dropped.Load(),
+		Failed:               w.failed.Load(),
+		QueueLen:             n.Len,
+		Capacity:             n.Capacity,
+		CriticalEnqueued:     w.critQueued.Load(),
+		CriticalWritten:      w.critWritten.Load(),
+		CriticalDropped:      w.critDropped.Load(),
+		CriticalQueueLen:     c.Len,
+		CriticalCapacity:     c.Capacity,
+		CriticalOverflowAtMs: w.overflowAt.Load(),
+	}
+}
+
+func (w *Writer) signal() {
+	select {
+	case w.wake <- struct{}{}:
+	default: // 已有待处理唤醒，合并
 	}
 }
 
@@ -110,27 +188,44 @@ func (w *Writer) loop() {
 	}
 }
 
+// drain 严格优先关键道。普通道是可丢弃的 best-effort，允许被饿死。
 func (w *Writer) drain(scratch []byte) {
 	for {
-		n, ok := w.q.Pop(scratch)
-		if !ok {
-			return
-		}
-		if w.sink == nil {
-			w.written.Add(1)
+		if n, ok := w.cq.Pop(scratch); ok {
+			w.write(scratch[:n], true)
 			continue
 		}
-		if err := w.sink.WriteLine(scratch[:n]); err != nil {
-			// 写端失败绝不回涊给数据面：计数 + 短退避，避免热循环。
-			w.failed.Add(1)
-			time.Sleep(50 * time.Millisecond)
+		if n, ok := w.q.Pop(scratch); ok {
+			w.write(scratch[:n], false)
 			continue
 		}
-		w.written.Add(1)
+		return
 	}
 }
 
-// Meta 是每行前缀的元数据（规格 §2.3）；零值字段省略，保持行短。
+func (w *Writer) write(line []byte, critical bool) {
+	if w.sink == nil {
+		w.markWritten(critical)
+		return
+	}
+	if err := w.sink.WriteLine(line); err != nil {
+		// 写端失败绝不回涊给数据面：计数 + 短退避，避免热循环。
+		w.failed.Add(1)
+		time.Sleep(sinkRetryBackoff)
+		return
+	}
+	w.markWritten(critical)
+}
+
+func (w *Writer) markWritten(critical bool) {
+	if critical {
+		w.critWritten.Add(1)
+		return
+	}
+	w.written.Add(1)
+}
+
+// Meta 是每行前缀的元数据（规格 §2.3）。
 type Meta struct {
 	WallMs     int64
 	MonoMs     int64
@@ -162,8 +257,7 @@ func AppendMeta(dst []byte, m Meta) []byte {
 	return dst
 }
 
-// Appendf 在 dst 后追加格式化文本；超过 maxFormatLen 时先截断，
-// 避免异常超长行把拷贝成本放大（256 B 的最终截断由 Ring 计数）。
+// Appendf 在 dst 后追加格式化文本；超过 maxFormatLen 时先截断。
 func Appendf(dst []byte, format string, args ...any) []byte {
 	start := len(dst)
 	dst = fmt.Appendf(dst, format, args...)
