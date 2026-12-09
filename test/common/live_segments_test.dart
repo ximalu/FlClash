@@ -144,5 +144,44 @@ void main() {
       );
       expect(days, isEmpty);
     });
+
+    test('archiveDayOf parses nightly package names only', () {
+      expect(archiveDayOf('2026-12-07.log.gz'), DateTime.utc(2026, 12, 7));
+      expect(archiveDayOf('2026-13-01.log.gz'), isNull);
+      expect(archiveDayOf('zt-events-20261207-0.log'), isNull);
+      expect(archiveDayOf('2026-12-07.log'), isNull);
+    });
+
+    // 关键回归：live 已被清掉、只剩日包的那天，必须依然可选。
+    test('archive-only days still selectable after live pruning', () async {
+      final live = await Directory.systemTemp.createTemp('live_only');
+      final arch = await Directory.systemTemp.createTemp('arch_only');
+      addTearDown(() => live.delete(recursive: true));
+      addTearDown(() => arch.delete(recursive: true));
+
+      await File('${live.path}/zt-events-20261209-0.log')
+          .writeAsString('2026-12-09 01:00:00 [ZT] a\n');
+      await File('${arch.path}/2026-12-07.log.gz').writeAsString('x');
+
+      final days = await availableArchiveDays(live, archiveDir: arch);
+      expect(days, [
+        DateTime.utc(2026, 12, 9),
+        DateTime.utc(2026, 12, 7),
+      ]);
+    });
+
+    test('same day in both stores appears once', () async {
+      final live = await Directory.systemTemp.createTemp('live_dup');
+      final arch = await Directory.systemTemp.createTemp('arch_dup');
+      addTearDown(() => live.delete(recursive: true));
+      addTearDown(() => arch.delete(recursive: true));
+
+      await File('${live.path}/zt-events-20261208-1.log')
+          .writeAsString('2026-12-08 13:00:00 [ZT] a\n');
+      await File('${arch.path}/2026-12-08.log.gz').writeAsString('x');
+
+      final days = await availableArchiveDays(live, archiveDir: arch);
+      expect(days, [DateTime.utc(2026, 12, 8)]);
+    });
   });
 }

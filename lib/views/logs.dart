@@ -142,14 +142,20 @@ class _LogsViewState extends ConsumerState<LogsView> {
   /// 实时证据可以清理。
   Future<File?> _buildArchiveFile(DateTime dayUtc) async {
     final home = await appPath.homeDirPath;
+    String two(int v) => v.toString().padLeft(2, '0');
+    final day =
+        '${dayUtc.year.toString().padLeft(4, '0')}-${two(dayUtc.month)}-${two(dayUtc.day)}';
+    // 已经有日包就直接用它：它就是完整日包，不必再从 live 重压一遍
+    // （而且 live 被清掉后也只剩它）。
+    final existing = File('$home/logs/archive/$day.log.gz');
+    if (await existing.exists() && await existing.length() > 0) {
+      return existing;
+    }
     final segs = await collectDaySegments(
       Directory('$home/logs/live'),
       dayUtc,
     );
     if (segs.isEmpty) return null;
-    String two(int v) => v.toString().padLeft(2, '0');
-    final day =
-        '${dayUtc.year.toString().padLeft(4, '0')}-${two(dayUtc.month)}-${two(dayUtc.day)}';
     final info = globalState.packageInfo;
     final b = StringBuffer()
       ..writeln('===== FlClashTier log export =====')
@@ -195,7 +201,10 @@ class _LogsViewState extends ConsumerState<LogsView> {
       return;
     }
     final home = await appPath.homeDirPath;
-    final days = await availableArchiveDays(Directory('$home/logs/live'));
+    final days = await availableArchiveDays(
+      Directory('$home/logs/live'),
+      archiveDir: Directory('$home/logs/archive'),
+    );
     if (!mounted) return;
     if (days.isEmpty) {
       context.showNotifier(appLocalizations.archiveNoDays);

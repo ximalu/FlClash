@@ -84,20 +84,47 @@ Future<List<LiveSegment>> collectDaySegments(
   );
 }
 
-/// 可归档的日期（降序，仅含真的有分卷的日子）。
-/// live 分卷在 D+1 13:00 被清掉，所以可归档窗口只在“昨天到今天”附近。
-Future<List<DateTime>> availableArchiveDays(Directory dir) async {
+/// 日包文件名 → UTC 日期（`2026-12-07.log.gz`）。
+DateTime? archiveDayOf(String name) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})\.log\.gz$').firstMatch(name);
+  if (m == null) return null;
+  final y = int.tryParse(m.group(1)!);
+  final mo = int.tryParse(m.group(2)!);
+  final d = int.tryParse(m.group(3)!);
+  if (y == null || mo == null || d == null) return null;
+  final dt = DateTime.utc(y, mo, d);
+  if (dt.month != mo || dt.day != d) return null;
+  return dt;
+}
+
+/// 可归档的日期（降序）。
+///
+/// 两个来源取并集：
+///   - `logs/archive/*.log.gz`：已经生成的日包 —— **live 被清掉后只剩它**，
+///     只看 live 的话“前天的归档”就永远选不到了（日包还在也没用）；
+///   - `logs/live/*`：还没归档、或今天/昨天的分卷。
+Future<List<DateTime>> availableArchiveDays(
+  Directory liveDir, {
+  Directory? archiveDir,
+}) async {
   final days = <DateTime>{};
-  List<FileSystemEntity> entries;
-  try {
-    entries = await dir.list().toList();
-  } on FileSystemException {
-    return const [];
+  if (archiveDir != null) {
+    try {
+      for (final f in (await archiveDir.list().toList()).whereType<File>()) {
+        final d = archiveDayOf(f.uri.pathSegments.last);
+        if (d != null) days.add(d);
+      }
+    } on FileSystemException {
+      // 目录不存在：正常的（还没归档过）
+    }
   }
-  for (final f in entries.whereType<File>()) {
-    final meta = LiveSegment.parseName(f.uri.pathSegments.last);
-    if (meta == null) continue;
-    days.add(meta.dayUtc);
+  try {
+    for (final f in (await liveDir.list().toList()).whereType<File>()) {
+      final meta = LiveSegment.parseName(f.uri.pathSegments.last);
+      if (meta != null) days.add(meta.dayUtc);
+    }
+  } on FileSystemException {
+    // 同上
   }
   final out = days.toList()..sort((a, b) => b.compareTo(a));
   return out;
