@@ -29,7 +29,8 @@ func init() {
 	}
 }
 
-// wipeLogs 删除全部本地日志（隐私入口）：先关管线 → 删三个目录 → 清旧滚动存储。func wipeLogs() zerotier.LogWipeResult {
+// wipeLogs 删除全部本地日志（隐私入口）：先关管线 → 删三个目录 → 清旧滚动存储。
+func wipeLogs() zerotier.LogWipeResult {
 	home := constant.Path.HomeDir()
 	res := zerotier.WipeLogs(home)
 	res.OldFiles = resetOldLogStore(home)
