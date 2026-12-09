@@ -37,10 +37,23 @@ type FileSink struct {
 
 // NewFileSink 创建一个分卷写端；构造函数不建文件（首行写入时才创建）。
 func NewFileSink(l Layout, stream string) *FileSink {
+	return NewFileSinkAt(l, stream, nil)
+}
+
+// NewFileSinkAt 同上，但分卷命名用注入的时钟。
+//
+// 为什么必须能注入：行内时间戳与文件名里的日期如果来自两个时钟，就会出现
+// 「行首写着 12-08、文件名却是 20261209」这种最难发现的分歧（2026-12-09 被
+// logpipe 的端到端用例当场揭穿）。调用方应把同一个时钟同时给行前缀与命名。
+func NewFileSinkAt(l Layout, stream string, now func() time.Time) *FileSink {
 	if l.MaxBytes <= 0 {
 		l.MaxBytes = DefaultMaxBytes
 	}
-	return &FileSink{layout: l.normalized(), stream: stream, maxBytes: SegmentMaxBytes, now: time.Now}
+	s := &FileSink{layout: l.normalized(), stream: stream, maxBytes: SegmentMaxBytes, now: time.Now}
+	if now != nil {
+		s.now = now
+	}
+	return s
 }
 
 // WriteLine 写入一行（自动补行尾换行）；需要时先换卷。

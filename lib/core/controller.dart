@@ -241,6 +241,17 @@ class CoreController {
     return _interface.wipeLogs();
   }
 
+  /// 自动日归档（懒补做 + 7 天保留）。幂等，可频繁调用。
+  Future<bool> archiveDays({
+    required String appVersion,
+    required String platform,
+  }) {
+    return _interface.archiveDays(
+      appVersion: appVersion,
+      platform: platform,
+    );
+  }
+
   /// 组网偏好：写 `zerotier.json`（保留另一个字段）。下次启动 VPN 生效。
   Future<bool> setZeroTierConfig({String? networkId, bool? enabled}) {
     return _interface.setZeroTierConfig(networkId: networkId, enabled: enabled);

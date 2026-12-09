@@ -132,6 +132,8 @@ const (
 	// wipeLogs：删除全部本地日志（旧滚动文件 + logs/live + logs/archive + logs/export）。
 	// 必须先关日志管线再删，否则写端会把刚删的文件重建出来。
 	wipeLogsMethod CoreMethod = "wipeLogs"
+	// archiveDays：自动日归档（懒补做 + 7 天保留）。幂等，Dart 定时/启动时调。
+	archiveDaysMethod CoreMethod = "archiveDays"
 
 	// setZeroTierConfig 是 zerotier.json 的唯一写入点（A1/A2）：
 	// 局部更新 network-id / enabled，保留另一个字段。

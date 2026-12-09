@@ -41,6 +41,7 @@ enum CoreMethod {
   restartZeroTierNode,
   resetLogs,
   wipeLogs,
+  archiveDays,
   setZeroTierConfig,
 }
 

@@ -28,6 +28,8 @@ Future<void> main() async {
     );
     // 启动偏好：不阻塞首帧，失败只记日志。
     unawaited(maybeRestoreVpnOnLaunch(container));
+    // 自动日归档：启动时懒补做一次，之后每 30 分钟看一次（正确性在 Go 侧）。
+    unawaited(LogArchiver.start());
   } catch (e, s) {
     runApp(
       MaterialApp(

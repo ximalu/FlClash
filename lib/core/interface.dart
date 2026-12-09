@@ -97,6 +97,13 @@ mixin CoreInterface {
   /// 删除后本次运行不再记录日志，重新连接 VPN 后恢复。
   FutureOr<bool> wipeLogs();
 
+  /// 自动日归档（懒补做 + 7 天保留）。幂等：已有日包的日期直接跳过。
+  /// 归档哪一天由原生侧按自然日计算，与调用时刻无关；失败不会删任何证据。
+  FutureOr<bool> archiveDays({
+    required String appVersion,
+    required String platform,
+  });
+
   /// 组网偏好（A1/A2）：只改 `zerotier.json` 里给出的字段。
   /// 关掉组网不清 network-id；改 ID 也不改「已停用」。下次启动 VPN 生效。
   FutureOr<bool> setZeroTierConfig({String? networkId, bool? enabled});
@@ -435,6 +442,19 @@ abstract class CoreHandlerInterface with CoreInterface {
     final data = await _invokeMethod<bool>(
       method: CoreMethod.wipeLogs,
       timeout: const Duration(seconds: 15),
+    );
+    return data ?? false;
+  }
+
+  @override
+  Future<bool> archiveDays({
+    required String appVersion,
+    required String platform,
+  }) async {
+    final data = await _invokeMethod<bool>(
+      method: CoreMethod.archiveDays,
+      arguments: {'appVersion': appVersion, 'platform': platform},
+      timeout: const Duration(seconds: 60),
     );
     return data ?? false;
   }

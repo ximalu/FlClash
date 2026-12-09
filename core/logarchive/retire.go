@@ -132,6 +132,11 @@ func PruneLive(l Layout, now time.Time) ([]string, error) {
 		if now.Before(expire) {
 			continue
 		}
+		// 归档成功前不删分卷：live 是归档的**输入**，不是缓存。没有日包就留着
+		// 等下一次补做 —— 宁可多占磁盘，也不能让证据在归档前消失。
+		if st, err := os.Stat(ArchivePath(l, ld.Day)); err != nil || st.Size() == 0 {
+			continue
+		}
 		for _, p := range ld.Paths {
 			if err := os.Remove(p); err != nil {
 				continue

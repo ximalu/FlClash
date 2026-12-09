@@ -29,8 +29,7 @@ func init() {
 	}
 }
 
-// wipeLogs 删除全部本地日志（隐私入口）：先关管线 → 删三个目录 → 清旧滚动存储。
-func wipeLogs() zerotier.LogWipeResult {
+// wipeLogs 删除全部本地日志（隐私入口）：先关管线 → 删三个目录 → 清旧滚动存储。func wipeLogs() zerotier.LogWipeResult {
 	home := constant.Path.HomeDir()
 	res := zerotier.WipeLogs(home)
 	res.OldFiles = resetOldLogStore(home)
@@ -55,6 +54,18 @@ func resetOldLogStore(home string) int {
 	resetDataPathLog()
 	resetDiagLogs()
 	return n
+}
+
+// ArchiveDaysParams 是自动归档的入参（只需版本信息，目录由 Go 自己算）。
+type ArchiveDaysParams struct {
+	AppVersion string `json:"appVersion"`
+	Platform   string `json:"platform"`
+}
+
+// archiveDays 跑一次懒补做 + 保留清理。返回值只表达成败，细节进日志。
+func archiveDays(params ArchiveDaysParams) bool {
+	rep := zerotier.ArchiveDays(constant.Path.HomeDir(), params.AppVersion, params.Platform)
+	return rep.Failed == ""
 }
 
 // ArchiveParams 是与 Dart / Kotlin 约定的入参（JSON）。

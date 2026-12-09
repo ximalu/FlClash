@@ -216,6 +216,22 @@ func TestPruneLiveWindow(t *testing.T) {
 		t.Fatal("day-7 live must still exist at 03:00")
 	}
 
+	// 没日包就不删（live 是归档输入）：14:00 也不例外。
+	removed, err = PruneLive(l, day(2026, 12, 8, 14))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 0 {
+		t.Fatalf("live must not be pruned before its archive exists: %v", removed)
+	}
+
+	// 日包就位后才允许清。
+	if err := os.MkdirAll(l.ArchiveDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ArchivePath(l, day(2026, 12, 7, 0)), []byte("fake"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	removed, err = PruneLive(l, day(2026, 12, 8, 14))
 	if err != nil {
 		t.Fatal(err)
@@ -252,6 +268,54 @@ func TestCatchUpBuildsAndReportsMissing(t *testing.T) {
 	}
 	if _, err := os.Stat(ArchivePath(l, day(2026, 12, 7, 0))); err != nil {
 		t.Fatal("archive for 12-07 should exist")
+	}
+}
+
+// 归档与清理相互独立：建包成功才清 live，且绝不提前删旧归档。
+func TestCatchUpPrunesLiveOnlyForArchivedDays(t *testing.T) {
+	l := newLayout(t)
+	p7 := writeLive(t, l, "zt-events", day(2026, 12, 7, 2), "2026-12-07 02:00:00 [info] a")
+	rep, err := CatchUpReportOf(l, day(2026, 12, 8, 14), Header{PackageName: "com.flclashtier"}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Built) != 1 || rep.Built[0].Day != "2026-12-07" {
+		t.Fatalf("built = %+v", rep.Built)
+	}
+	if len(rep.LivePruned) != 1 || rep.LivePruned[0] != "2026-12-07" {
+		t.Fatalf("live should be pruned only after its archive exists: %+v", rep.LivePruned)
+	}
+	if _, err := os.Stat(p7); !os.IsNotExist(err) {
+		t.Fatal("archived day's live should be gone")
+	}
+}
+
+// 建包失败：分卷与旧归档全部保留，一条都不删。
+func TestCatchUpBuildFailureKeepsEverything(t *testing.T) {
+	l := newLayout(t)
+	old := writeLive(t, l, "zt-events", day(2026, 12, 7, 2), "2026-12-07 02:00:00 [info] a")
+	if err := os.MkdirAll(l.ArchiveDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	prev := ArchivePath(l, day(2026, 12, 6, 0))
+	if err := os.WriteFile(prev, []byte("old archive"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// 让建包必定失败：归档目录不可写。
+	if err := os.Chmod(l.ArchiveDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(l.ArchiveDir, 0o755) })
+
+	_, err := CatchUpReportOf(l, day(2026, 12, 8, 14), Header{PackageName: "com.flclashtier"}, 3)
+	if err == nil {
+		t.Fatal("expected build failure")
+	}
+	if _, err := os.Stat(old); err != nil {
+		t.Fatal("live segment must be kept when archiving fails")
+	}
+	if st, err := os.Stat(prev); err != nil || st.Size() == 0 {
+		t.Fatal("old archive must be kept when archiving fails")
 	}
 }
 

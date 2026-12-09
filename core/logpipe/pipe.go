@@ -122,7 +122,8 @@ func New(cfg Config) (*Pipeline, error) {
 		if cfg.NewSink != nil {
 			inner = cfg.NewSink(s)
 		} else {
-			inner = logarchive.NewFileSink(cfg.Layout, string(s))
+			// 命名与行前缀必须用同一个时钟（见 NewFileSinkAt 的注释）。
+			inner = logarchive.NewFileSinkAt(cfg.Layout, string(s), cfg.Now)
 		}
 		g := &guardedSink{inner: inner}
 		ln := &lane{stream: s, sink: g, w: logring.NewWriter(g, cfg.QueueSlots)}
