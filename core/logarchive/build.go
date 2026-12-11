@@ -58,7 +58,13 @@ func BuildDay(l Layout, day time.Time, h Header, now time.Time, force bool) (Res
 	var cov [2]string
 	stats := make([]segmentStat, len(segs))
 	for i, s := range segs {
-		st, err := scanSegment(s.Path)
+		var st segmentStat
+		var err error
+		if s.Legacy {
+			st, err = scanLegacySegment(s)
+		} else {
+			st, err = scanSegment(s.Path)
+		}
 		if err != nil {
 			return Result{}, err
 		}
@@ -103,12 +109,16 @@ func BuildDay(l Layout, day time.Time, h Header, now time.Time, force bool) (Res
 			cleanup()
 			return Result{}, err
 		}
-		if _, err := io.Copy(zw, src); err != nil {
-			_ = src.Close()
+		if s.Legacy {
+			err = copyLegacySegment(zw, src, s)
+		} else {
+			_, err = io.Copy(zw, src)
+		}
+		_ = src.Close()
+		if err != nil {
 			cleanup()
 			return Result{}, err
 		}
-		_ = src.Close()
 	}
 	if err := zw.Close(); err != nil {
 		cleanup()
