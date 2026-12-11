@@ -156,6 +156,9 @@ func (e *Engine) DiagSnapshot(reason string) {
 		return
 	}
 	diagAppend(append(b, '\n'))
+	// 同一条快照也进新管线（logs/live/zt-diag-*.log）：日包与日志库不再依赖
+	// 旧滚动文件。管线未打开时这里返回 false，旧文件那条路径照旧工作。
+	EmitDiag(b)
 }
 
 // coreMetricValues 读一次 core 的 verb 级累计计数（只读）。

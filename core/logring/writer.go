@@ -53,13 +53,14 @@ type WriterStats struct {
 
 // Writer 是有界异步写管道：两道队列 + 单消费者；Offer 只做一次拷贝 + 非阻塞入队。
 type Writer struct {
-	q    *Ring // 普通道：满时丢新行
-	cq   *Ring // 关键道：满时丢新行 + 开背压
-	wake chan struct{}
-	done chan struct{}
-	w    sync.WaitGroup
-	once sync.Once
-	sink Sink
+	slotSize int
+	q        *Ring // 普通道：满时丢新行
+	cq       *Ring // 关键道：满时丢新行 + 开背压
+	wake     chan struct{}
+	done     chan struct{}
+	w        sync.WaitGroup
+	once     sync.Once
+	sink     Sink
 
 	enqueued    atomic.Uint64
 	written     atomic.Uint64
@@ -74,14 +75,24 @@ type Writer struct {
 
 // NewWriter 用默认容量创建并启动写管道；sink 为 nil 时只计数不写。
 func NewWriter(sink Sink, queueSlots int) *Writer {
+	return NewWriterSized(sink, queueSlots, SlotSize)
+}
+
+// NewWriterSized 用指定槽宽建写管道（结构化正文流用 4096 B 槽）。
+// 槽数由调用方按内存预算折算，保证 slots × slotSize 不超标。
+func NewWriterSized(sink Sink, queueSlots, slotSize int) *Writer {
 	if queueSlots <= 0 {
 		queueSlots = QueueSlots
 	}
-	return newWriterLanes(sink, queueSlots, CriticalQueueSlots)
+	return newWriterLanesSized(sink, queueSlots, CriticalQueueSlots, slotSize)
 }
 
 // newWriterLanes 允许测试缩小两道容量。
 func newWriterLanes(sink Sink, normalSlots, criticalSlots int) *Writer {
+	return newWriterLanesSized(sink, normalSlots, criticalSlots, SlotSize)
+}
+
+func newWriterLanesSized(sink Sink, normalSlots, criticalSlots, slotSize int) *Writer {
 	if normalSlots <= 0 {
 		normalSlots = QueueSlots
 	}
@@ -89,11 +100,12 @@ func newWriterLanes(sink Sink, normalSlots, criticalSlots int) *Writer {
 		criticalSlots = CriticalQueueSlots
 	}
 	w := &Writer{
-		q:    NewRing(normalSlots),
-		cq:   NewRing(criticalSlots),
-		wake: make(chan struct{}, 1),
-		done: make(chan struct{}),
-		sink: sink,
+		slotSize: slotSize,
+		q:        NewRingSized(normalSlots, slotSize),
+		cq:       NewRingSized(criticalSlots, slotSize),
+		wake:     make(chan struct{}, 1),
+		done:     make(chan struct{}),
+		sink:     sink,
 	}
 	w.w.Add(1)
 	go w.loop()
@@ -176,7 +188,7 @@ func (w *Writer) signal() {
 
 func (w *Writer) loop() {
 	defer w.w.Done()
-	scratch := make([]byte, SlotSize)
+	scratch := make([]byte, w.slotSize)
 	for {
 		w.drain(scratch)
 		select {
@@ -234,6 +246,7 @@ type Meta struct {
 	SocketGen  uint64
 	NodeGen    uint64
 	IncidentID uint16
+	Seq        uint64 // 每流自增行号；0 = 不写（内存环行）
 }
 
 // AppendMeta 把元数据前缀追加到 dst，格式固定为 "w= m= b= r= s= n= i="。
@@ -254,6 +267,11 @@ func AppendMeta(dst []byte, m Meta) []byte {
 	dst = strconv.AppendUint(dst, m.NodeGen, 10)
 	dst = append(dst, ' ', 'i', '=')
 	dst = strconv.AppendUint(dst, uint64(m.IncidentID), 10)
+	// q= 是每流自增行号：缺号 = 真的丢过行，不依赖时间间隔判断。
+	if m.Seq > 0 {
+		dst = append(dst, ' ', 'q', '=')
+		dst = strconv.AppendUint(dst, m.Seq, 10)
+	}
 	return dst
 }
 

@@ -44,6 +44,17 @@ var closeOrder = []Stream{Events, Diag, Datapath, AppDiag}
 // 保证 meta 后缀（关联 incident / 代次的那部分）不被截掉。
 const maxLineBytes = 240
 
+// streamLineBytes 是「结构化正文」流的单行上限。
+//
+// diag / app-diag 的正文是一整条 JSON（实测 0.5–3 KB）。按 240 B 截会把字段
+// 截掉一半，解析时表现为「字段缺失」而不是「行被截断」—— 这是最难发现的一类
+// 数据损失，所以这两条流单独给 4 KB（与 maxFormatLen 对齐）。
+const streamLineBytes = 4096
+
+// structuredQueueSlots 是 diag / app-diag 的队列槽数。
+// 4096 B × 256 槽 = 1 MB/流；这两条流是 1 行/分钟级，256 槽 ≈ 4 小时缓冲。
+const structuredQueueSlots = 256
+
 // Config 是管线参数。零值字段会被填上默认值。
 type Config struct {
 	Layout    logarchive.Layout
@@ -74,6 +85,7 @@ type lane struct {
 	stream Stream
 	w      *logring.Writer
 	sink   *guardedSink
+	seq    atomic.Uint64 // 每流自增行号（meta q=）
 }
 
 // Pipeline 是一条运行中的日志管线。并发安全（内部加锁 / 原子量）。
@@ -126,7 +138,11 @@ func New(cfg Config) (*Pipeline, error) {
 			inner = logarchive.NewFileSinkAt(cfg.Layout, string(s), cfg.Now)
 		}
 		g := &guardedSink{inner: inner}
-		ln := &lane{stream: s, sink: g, w: logring.NewWriter(g, cfg.QueueSlots)}
+		slots, slotSize := cfg.QueueSlots, logring.SlotSize
+		if s == Diag || s == AppDiag {
+			slots, slotSize = structuredQueueSlots, streamLineBytes
+		}
+		ln := &lane{stream: s, sink: g, w: logring.NewWriterSized(g, slots, slotSize)}
 		p.lanes = append(p.lanes, ln)
 		p.byKey[s] = ln
 	}
@@ -190,7 +206,7 @@ func (p *Pipeline) emit(s Stream, tag string, format string, args []any, critica
 	if ln == nil {
 		return false
 	}
-	line := p.buildLine(tag, format, args...)
+	line := p.buildLineFor(s, ln.seq.Add(1), tag, format, args...)
 	if critical {
 		return ln.w.OfferCritical(line)
 	}
@@ -201,6 +217,12 @@ func (p *Pipeline) emit(s Stream, tag string, format string, args []any, critica
 //
 // 行首必须是可读的本地时间：logarchive 的日包覆盖时间就是从行首 19 字节解析的。
 func (p *Pipeline) buildLine(tag, format string, args ...any) []byte {
+	return p.buildLineFor("", 0, tag, format, args...)
+}
+
+// buildLineFor 按流决定单行预算：结构化正文（diag / app-diag）给 4 KB，
+// 其余保持 240 B。s 为空表示内存环（深字段），沿用 240 B。
+func (p *Pipeline) buildLineFor(s Stream, seq uint64, tag, format string, args ...any) []byte {
 	now := p.cfg.Now()
 	var sg, ng uint64
 	if p.cfg.Gens != nil {
@@ -214,6 +236,7 @@ func (p *Pipeline) buildLine(tag, format string, args ...any) []byte {
 		SocketGen:  sg,
 		NodeGen:    ng,
 		IncidentID: uint16(p.curIncident.Load()),
+		Seq:        seq,
 	})
 
 	line := make([]byte, 0, 256)
@@ -224,7 +247,11 @@ func (p *Pipeline) buildLine(tag, format string, args ...any) []byte {
 	line = append(line, ' ', '[')
 	line = append(line, tag...)
 	line = append(line, ']', ' ')
-	budget := maxLineBytes - len(line) - len(meta) - 3 // " | " + "\n"
+	limit := maxLineBytes
+	if s == Diag || s == AppDiag {
+		limit = streamLineBytes
+	}
+	budget := limit - len(line) - len(meta) - 3 // " | " + "\n"
 	if budget < 16 {
 		budget = 16
 	}

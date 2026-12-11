@@ -184,6 +184,19 @@ func EmitDatapath(msg string) bool {
 	return p.Event(logpipe.Datapath, "ZT", "%s", msg)
 }
 
+// EmitDiag 把一条诊断快照写进 zt-diag 流。
+//
+// 正文是完整 JSON（管线给 diag/app-diag 的单行预算是 4 KB，不会被 240 B 截断）。
+// 行首时间与 [ZT-DIAG] 标签由管线补；解析侧从第一个 '{' 起读即可，不需要
+// 关心前缀。
+func EmitDiag(jsonLine []byte) bool {
+	p := currentPipe()
+	if p == nil {
+		return false
+	}
+	return p.Event(logpipe.Diag, "ZT-DIAG", "%s", string(jsonLine))
+}
+
 // ---- 轮询：事实 → 状态机 ----
 
 type logPoller struct {

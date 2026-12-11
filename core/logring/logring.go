@@ -37,7 +37,8 @@ type Stats struct {
 // Ring 是预分配固定槽位的环形缓冲：写入零分配，满时覆盖最旧。
 type Ring struct {
 	mu        sync.Mutex
-	buf       []byte   // slots × SlotSize，一次性分配，之后不再增长
+	slotSize  int      // 每槽字节数；默认 SlotSize，结构化正文（diag）用 4096
+	buf       []byte   // slots × slotSize，一次性分配，之后不再增长
 	lens      []uint16 // 每槽有效长度
 	head      int      // 下一个写入位置
 	n         int      // 有效槽数
@@ -47,13 +48,24 @@ type Ring struct {
 }
 
 // NewRing 创建环形缓冲；slots <= 0 时用默认 SlotCount。
-func NewRing(slots int) *Ring {
+func NewRing(slots int) *Ring { return NewRingSized(slots, SlotSize) }
+
+// NewRingSized 创建指定槽宽的环形缓冲。
+//
+// 为什么要可变槽宽：diag / app-diag 的一行是一整条 JSON（0.5–3 KB），
+// 256 B 槽会把它截成「看起来字段缺失」的半条 JSON，比报错更难发现。
+// 这两条流用 4096 B 槽、并且槽数相应减少，总内存不变量级。
+func NewRingSized(slots, slotSize int) *Ring {
 	if slots <= 0 {
 		slots = SlotCount
 	}
+	if slotSize < 16 {
+		slotSize = SlotSize
+	}
 	return &Ring{
-		buf:  make([]byte, slots*SlotSize),
-		lens: make([]uint16, slots),
+		slotSize: slotSize,
+		buf:      make([]byte, slots*slotSize),
+		lens:     make([]uint16, slots),
 	}
 }
 
@@ -67,6 +79,7 @@ func (r *Ring) append(line []byte, overwrite bool) bool {
 	if len(line) == 0 {
 		return true
 	}
+	maxLine := r.slotSize - 1
 	trunc := len(line) > maxLine
 	if trunc {
 		line = line[:maxLine]
@@ -82,8 +95,8 @@ func (r *Ring) append(line []byte, overwrite bool) bool {
 	} else {
 		r.n++
 	}
-	off := slot * SlotSize
-	copy(r.buf[off:off+SlotSize], line)
+	off := slot * r.slotSize
+	copy(r.buf[off:off+r.slotSize], line)
 	r.lens[slot] = uint16(len(line))
 	r.head = (slot + 1) % len(r.lens)
 	r.appended++
@@ -106,7 +119,7 @@ func (r *Ring) Pop(dst []byte) (int, bool) {
 	if n > len(dst) {
 		n = len(dst)
 	}
-	off := oldest * SlotSize
+	off := oldest * r.slotSize
 	copy(dst, r.buf[off:off+n])
 	r.lens[oldest] = 0
 	r.n--
@@ -121,11 +134,11 @@ func (r *Ring) Pop(dst []byte) (int, bool) {
 func (r *Ring) Snapshot(w io.Writer) (int, error) {
 	r.mu.Lock()
 	slots := len(r.lens)
-	out := make([]byte, 0, r.n*(SlotSize+1))
+	out := make([]byte, 0, r.n*(r.slotSize+1))
 	start := (r.head - r.n + slots) % slots
 	for i := 0; i < r.n; i++ {
 		slot := (start + i) % slots
-		off := slot * SlotSize
+		off := slot * r.slotSize
 		n := int(r.lens[slot])
 		out = append(out, r.buf[off:off+n]...)
 		out = append(out, '\n')
