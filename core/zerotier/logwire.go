@@ -168,6 +168,22 @@ func currentPipe() *logpipe.Pipeline {
 	return ztLogPipe
 }
 
+// EmitDatapath 把数据面采样行写进 zt-datapath 流。
+//
+// 唯一生产者是 flowRouter 的 1 秒 ticker（不在数据面收发路径上），
+// 管线未打开时返回 false，调用方照旧写旧滚动文件 —— 不阻塞、不报错。
+//
+// 行的格式由管线统一补：`<UTC ts> [ZT] <msg> | w=… r=… s=…`。调用方传的
+// msg 不带 "[ZT] " 前缀（前缀由管线加），这样旧导出里 `[ZT] datapath`
+// 的匹配规则（research_pack.py 的 _TS_DP 等）继续成立。
+func EmitDatapath(msg string) bool {
+	p := currentPipe()
+	if p == nil {
+		return false
+	}
+	return p.Event(logpipe.Datapath, "ZT", "%s", msg)
+}
+
 // ---- 轮询：事实 → 状态机 ----
 
 type logPoller struct {
