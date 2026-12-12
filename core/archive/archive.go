@@ -81,10 +81,6 @@ var auxFiles = []struct {
 }{
 	{"zt-events.log", "ZT events log"},
 	{"zt-events.log.1", "ZT events log (prev)"},
-	{"zt-datapath.log", "ZT datapath log"},
-	{"zt-datapath.log.1", "ZT datapath log (prev)"},
-	{"zt-diag.log", "ZT diag snapshots"},
-	{"zt-diag.log.1", "ZT diag snapshots (prev)"},
 	{"app-diag.log", "App/network diag snapshots"},
 }
 

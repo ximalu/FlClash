@@ -155,9 +155,8 @@ func (e *Engine) DiagSnapshot(reason string) {
 	if err != nil {
 		return
 	}
-	diagAppend(append(b, '\n'))
-	// 同一条快照也进新管线（logs/live/zt-diag-*.log）：日包与日志库不再依赖
-	// 旧滚动文件。管线未打开时这里返回 false，旧文件那条路径照旧工作。
+	// 只写新管线（logs/live/zt-diag-*.log）。旧 logs/zt-diag.log 停止写入：
+	// 新日志库只认新格式，升级前导出的旧日志由研究侧保存，App 不再兼容旧格式。
 	EmitDiag(b)
 }
 

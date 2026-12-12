@@ -121,14 +121,14 @@ func ResetAppDiagLog() bool {
 	return ok
 }
 
-// logDataPathf 同时写到 App 日志流（日志页可见）、旧滚动文件和新管线。
+// logDataPathf 写到 App 日志流（日志页可见）和新管线。
 //
-// 新管线（logs/live/zt-datapath-*.log）是日包与日志库的正式来源；旧文件
-// 继续写一个版本做行数比对，比对通过后删除（接线方案的 P1 验收）。
+// 2026-12-12：旧滚动文件（logs/zt-datapath.log）停止写入 —— 新日志库只认
+// 新格式（logs/live/zt-datapath-*.log）。升级前导出的旧日志由研究侧保存，
+// 不再从 App 内读取或兼容。
 func logDataPathf(format string, args ...any) {
 	line := fmt.Sprintf(format, args...)
 	log.Infoln("%s", line)
-	dpLogWrite(line)
 	// 管线行由它自己补时间戳与 [ZT] 标签，这里把已有的前缀去掉。
 	if msg := strings.TrimPrefix(line, "[ZT] "); msg != line {
 		zerotier.EmitDatapath(msg)

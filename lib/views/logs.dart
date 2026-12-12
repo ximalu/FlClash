@@ -293,25 +293,12 @@ class _LogsViewState extends ConsumerState<LogsView> {
       fromUtc: fromUtc,
       toUtc: toUtc,
     );
-    // 该流已有 live 数据时，旧滚动文件不再进包 —— 否则同一条 datapath 会
-    // 出现两次（live 段 + zt-datapath.log）。events 例外：旧文件里还有新管线
-    // 不产的行（[ZT-SOCKET] bind 走的是旧 Infof 路径）。
-    final liveStreams = <String>{
-      for (final seg in liveSegments) _liveStreamOf(seg.name),
-    };
     final auxLogs = <_AuxLog>[];
     for (final entry in const [
       ('zt-events.log', 'ZT events log'),
       ('zt-events.log.1', 'ZT events log (prev)'),
-      ('zt-datapath.log', 'ZT datapath log'),
-      ('zt-datapath.log.1', 'ZT datapath log (prev)'),
-      ('zt-diag.log', 'ZT diag snapshots'),
-      ('zt-diag.log.1', 'ZT diag snapshots (prev)'),
       ('app-diag.log', 'App/network diag snapshots'),
     ]) {
-      if (_legacySupersededByLive(entry.$1, liveStreams)) {
-        continue;
-      }
       final text = await _readAuxText(entry.$1);
       if (text != null) {
         auxLogs.add(_AuxLog(entry.$1, entry.$2, text));
@@ -811,19 +798,4 @@ class LogItem extends StatelessWidget {
       ),
     );
   }
-}
-
-/// live 分卷名 → 流名（`zt-datapath-20261211-0.log` → `zt-datapath`）。
-String _liveStreamOf(String name) =>
-    name.replaceFirst(RegExp(r'-\d{8}-[01]\.log$'), '');
-
-/// 旧滚动文件是否已被同流的 live 分卷取代。
-///
-/// 返回 true 时该文件不再进导出包，避免同一条记录出现两次。
-/// events 例外：旧 `zt-events.log` 里还有新管线不产的行
-/// （`[ZT-SOCKET] bind` 仍走旧 Infof 路径），两份都要留。
-bool _legacySupersededByLive(String auxName, Set<String> liveStreams) {
-  final base = auxName.replaceFirst(RegExp(r'\.log(\.1)?$'), '');
-  if (base == 'zt-events') return false;
-  return liveStreams.contains(base);
 }
