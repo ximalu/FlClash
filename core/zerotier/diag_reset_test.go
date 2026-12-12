@@ -41,8 +41,9 @@ func TestResetDiagLogTruncatesCurrentAndRemovesRotated(t *testing.T) {
 	}
 
 	// 清空后必须还能继续写：不能把文件句柄或路径留在"已关闭"状态。
-	e := &Engine{}
-	e.DiagSnapshot("after-reset")
+	// 用 diagAppend 验证：goroutine dump 仍走这条旧文件；DiagSnapshot 在格式 v2
+	// 迁移后只写新管线（logs/live/zt-diag-*.log），不再碰这里。
+	diagAppend([]byte(`{"t":"after-reset"}` + "\n"))
 	st, err = os.Stat(cur)
 	if err != nil {
 		t.Fatalf("stat after snapshot: %v", err)
