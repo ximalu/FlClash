@@ -67,7 +67,7 @@ type sendErrSource interface {
 type cgoSendErrs struct{}
 
 func (cgoSendErrs) Drain(last *uint64, out []sendErrFact, missed *uint64) int {
-	var buf [32]C.flclashtier_zt_senderr
+	var buf [cSendErrSlots]C.flclashtier_zt_senderr
 	var m C.uint64_t
 	n := int(C.flclashtier_zt_senderr_drain(
 		(*C.uint64_t)(unsafe.Pointer(last)), &buf[0], C.int(len(buf)), &m))
@@ -219,7 +219,9 @@ type logPoller struct {
 	last        uint64
 	missed      uint64
 	missedSeen  uint64
+	missedForD1 uint64
 	facts       []sendErrFact
+	agg         SendFailAgg // D1：窗口聚合（1 s 一行，没失败不写）
 	lastOK      uint64
 	lastFrames  uint64
 	initialized bool
@@ -230,8 +232,20 @@ func (lp *logPoller) step() {
 	for i := 0; i < n; i++ {
 		f := lp.facts[i]
 		lp.pipe.ObserveSendFailure(int(f.Errno))
+		lp.agg.Add(f)
 		lp.pipe.Deep("SENDERR", "seq=%d fd=%d errno=%d dst=%s:%d fam=%d",
 			f.Seq, f.FD, f.Errno, f.Addr, f.Port, f.Family)
+	}
+	// D1：环里被覆盖丢掉的条数也要进窗口（不能静默）。
+	if lp.missed > lp.missedForD1 {
+		lp.agg.AddMissed(lp.missed - lp.missedForD1)
+		lp.missedForD1 = lp.missed
+	}
+	// D1：1 s 一行窗口摘要；没失败就不落盘。
+	if s, ok := lp.agg.Flush(time.Now()); ok {
+		if b, err := s.JSON(time.Now(), "sendto-fail"); err == nil {
+			lp.pipe.Event(logpipe.Diag, "ZT-DIAG", "%s", string(b))
+		}
 	}
 	if lp.missed > lp.missedSeen {
 		lp.pipe.Critical(logpipe.Events, "ZT-LOG", "senderr ring overflow dropped=%d", lp.missed-lp.missedSeen)
@@ -257,7 +271,7 @@ func ztLogLoop(p *logpipe.Pipeline, stop <-chan struct{}) {
 		pipe:     p,
 		src:      cgoSendErrs{},
 		counters: wireProgress,
-		facts:    make([]sendErrFact, 32),
+		facts:    make([]sendErrFact, cSendErrSlots),
 	}
 	for {
 		select {

@@ -157,6 +157,30 @@ Go 侧 `[ZT-DIAG]` 正文键：`t` `reason` `status` `sendErrno` `goroutines` `s
 
 ---
 
+### 6.2 D1 sendto 失败窗口（`d=1`，1 s）
+
+`reason=sendto-fail` 的记录只在窗口内**有 sendto 硬失败**时出现（常态一行不写）。
+硬失败 = `ENETUNREACH` / `EHOSTUNREACH` / `EPERM` / `EAFNOSUPPORT` / `EBADF`
+（缓冲/拥塞类 EAGAIN/ENOBUFS 仍只进 errno 直方图，避免把关键项冲掉）。
+
+```json
+{"t":"2026-12-12T02:03:04.000Z","reason":"sendto-fail","d":1,"windowMs":1000,
+ "fails":9,"missed":0,"byErrno":[{"errno":113,"name":"EHOSTUNREACH","n":9}],
+ "top":[{"ep":"113.101.1.2:9993","fam":4,"errno":113,"n":9}],"endpointsOmitted":0}
+```
+
+| 键 | 含义 | 不能当成 |
+|---|---|---|
+| `windowMs` | 本窗口长度（正常 1000） | 故障持续时间（可能远长于一个窗口） |
+| `fails` | 窗口内硬失败条数 | 丢包总数（只含硬失败） |
+| `missed` | C 环被覆盖而没取到的条数 | 0 = 没丢事实；**>0 说明频率超出环容量** |
+| `top` | 按（端点, errno）聚合的前 16 名 | 完整端点表（超出部分看 `endpointsOmitted`） |
+| `endpointsOmitted` | 未进入 `top` 的**端点数**（D1 的单位是端点，不是 path） | 条数 |
+
+判读：同一端点连续多窗口 `ENETUNREACH` = 这条物理路径持续死；
+多个端点同时 `EHOSTUNREACH` = 上层路由/默认网络没了；
+`EAFNOSUPPORT` 重复出现 = socket 地址族与目标不匹配（家宽无 v6 常见）。
+
 ## 7. 行预算与截断
 
 | 流 | 行上限 | 超出行为 |

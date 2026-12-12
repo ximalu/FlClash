@@ -302,7 +302,11 @@ int flclashtier_zt_metrics(uint64_t* out, int n);
 //
 // 写端（ZT 线程内）只做原子自增 + 定长拷贝：不加锁、不调用 Go、不分配。
 // 读端由 Go 侧的 200 ms 轮询一次取走；**不在这条路径上做任何判断**。
-#define FLCLASHTIER_ZT_SENDERR_SLOTS 32
+//
+// 256 槽（2026-12-12）：32 槽在故障爆发时就地滚掉，读端 200 ms 一次只能取到
+// 最后几条；扩容后同样的间隔能抱住一整秒的爆发。环里被覆盖的条数仍计入
+// `missed`（不静默），并由 D1 摘要一起落盘。
+#define FLCLASHTIER_ZT_SENDERR_SLOTS 256
 
 typedef struct {
     uint64_t seq;       // 1 起单调递增（读端用它判断有没有被覆盖）

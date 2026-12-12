@@ -97,7 +97,8 @@
   实测 150–400 B/记录（随 LEAF 数线性）。体积已计入容量预算（约 3–7 MB/天）。
 - D6：Kotlin `PhysicalNetworkTracker` 已有候选网络与能力表，缺的是导出；
 - D7：已由 `[SYS]` 覆盖；
-- D1：只有失败环（32 槽），缺逐次 1/s 采样与端点表；
+- D1：**已实现**。C 环 32→256 槽；Go 侧 200 ms 取走、1 s 结算一个窗口（zt-diag `d=1`），
+  按（端点, errno）聚合 top-16 + `endpointsOmitted`，环溢出计入 `missed`；没失败不落盘。
 - D4：缺 per-peer 业务帧计数；
 - D5：mihomo adapter 已在 core 内，缺摘要读取。
 
