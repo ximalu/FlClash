@@ -137,6 +137,9 @@ const (
 	wipeLogsMethod CoreMethod = "wipeLogs"
 	// archiveDays：自动日归档（懒补做 + 7 天保留）。幂等，Dart 定时/启动时调。
 	archiveDaysMethod CoreMethod = "archiveDays"
+	// 日志容量预算（设置页 9 档）与库占用快照。
+	setLogBudgetMethod CoreMethod = "setLogBudget"
+	logStatsMethod     CoreMethod = "logStats"
 
 	// setZeroTierConfig 是 zerotier.json 的唯一写入点（A1/A2）：
 	// 局部更新 network-id / enabled，保留另一个字段。

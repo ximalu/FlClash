@@ -70,7 +70,8 @@ func CatchUpReportOf(l Layout, now time.Time, h Header, maxBackfill int) (CatchU
 		}
 	}
 
-	ev, e := Prune(l, now)
+	// 契约 v1 §5.3：时间不触发删除，容量是唯一原因；keepDays 只用于「缺哪几天」的判定。
+	ev, e := PruneToBudget(l, l.maxBytes())
 	if e != nil {
 		return rep, e
 	}

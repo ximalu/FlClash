@@ -395,6 +395,20 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 		}
 		response.success(archiveDays(params))
 		return
+	case setLogBudgetMethod:
+		// 日志容量预算（设置页 9 档）：只存值，下次构造 Layout 时生效。
+		args := struct {
+			Bytes int64 `json:"bytes"`
+		}{}
+		if !decodeMethodArguments(call, response, &args) {
+			return
+		}
+		response.success(zerotier.SetLogBudget(args.Bytes))
+		return
+	case logStatsMethod:
+		// 库占用快照（设置页状态行）：只读，不触发清理。
+		response.success(zerotier.LogStats(constant.Path.HomeDir()))
+		return
 	case setZeroTierConfigMethod:
 		// 组网偏好的单写入点（A1/A2）：只改给出的字段，保留另一个。
 		// 关掉组网不清 ID，改 ID 不改「已停用」；下次启动 VPN 生效。

@@ -128,6 +128,8 @@ func ztLogOpen() {
 			// Android 上 Go 的 time.Local 就是 UTC（见 eventlog.go），所以日包按
 			// UTC 日切。要改成用户本地日需要 Dart 把时区偏移传下来（待办）。
 			Location: time.UTC,
+			// 容量预算与日归档同源（设置页写入）。
+			MaxBytes: LogBudget(),
 		},
 		RunID:        uint16(ztLogRuns.Add(1) & 0xffff),
 		BootID:       bootIDShort(),

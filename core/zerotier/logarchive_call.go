@@ -47,6 +47,8 @@ func archiveDaysAt(home, appVersion, platform string, now time.Time) ArchiveRepo
 		ArchiveDir: filepath.Join(home, "logs", "archive"),
 		// Android 上 Go 的 Local 就是 UTC（见 eventlog.go）
 		Location: time.UTC,
+		// 与管线用同一个预算（设置页 9 档 → SetLogBudget）。
+		MaxBytes: LogBudget(),
 	}
 	h := logarchive.Header{
 		AppVersion:  appVersion,
