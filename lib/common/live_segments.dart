@@ -28,6 +28,16 @@ class LiveSegment {
   DateTime get endUtc => startUtc.add(const Duration(hours: 12));
   int get bytes => text.length;
 
+  /// 同一分卷的裁剪副本（导出时按游标裁掉已交付的前缀）。
+  /// 只改正文；名字/日期/半卷不变 —— 头里的 `bytes=` 因此永远对应真实正文。
+  LiveSegment withText(String newText) => LiveSegment(
+    name: name,
+    stream: stream,
+    dayUtc: dayUtc,
+    half: half,
+    text: newText,
+  );
+
   /// 首/末时间戳（原样返回，不改时区）：与 archive 包的 ScanRange 同形。
   (String, String) get range {
     String first = '-';

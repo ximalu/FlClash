@@ -118,6 +118,11 @@ class _LogsViewState extends ConsumerState<LogsView> {
     );
     if (ok != true) return;
     final done = await coreController.wipeLogs();
+    // 库已清空：游标指向的分卷不存在了，不清掉会让下一份导出从“不存在的
+    // 第 N 行”开始，白读一遍。
+    if (done) {
+      await Preferences().clearLogExportCursor();
+    }
     // 原生删完之后，界面上的列表也要清 —— 否则用户看到的是已删的条目。
     ref.read(ztLogsProvider.notifier).clear();
     final notifier = ref.read(logsProvider.notifier);
@@ -166,6 +171,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       ..writeln(
         'platform: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
       )
+      ..writeln('tzOffset: ${_tzOffsetLabel()}')
       ..writeln('archiveDate: $day')
       ..writeln('logFormatVersion: 3')
       ..writeln('logVerbosity: brief')
@@ -273,9 +279,15 @@ class _LogsViewState extends ConsumerState<LogsView> {
   }
 
   /// 导出内容（明文）+ 压缩产物（.gz）。保存与上传两个入口共用，避免两套打包逻辑。
-  Future<File> _buildExportFile() async {
+  ///
+  /// 返回包里带上了本次实际交付的分卷与基线游标：交付成功后才推进游标，
+  /// 失败什么都不动（[`_commitExportCursor`]）。
+  Future<_ExportArtifact> _buildExportFile() async {
     final filteredLogs = _currentLogs;
     final scopeName = _scope == _LogScope.zeroTier ? 'zeroTier' : 'other';
+    final cursor = ExportCursor.decode(
+      await Preferences().getLogExportCursor(),
+    );
     // 0.9.37：先把 aux 文件读成结构化条目，文件头才能给出每个文件的
     // bytes / first / last —— 「这份导出里每个来源到底覆盖到哪一刻」必须
     // 一眼可见，否则切窗又得靠猜（四天历史混进一份导出就是这么发生的）。
@@ -293,6 +305,10 @@ class _LogsViewState extends ConsumerState<LogsView> {
       fromUtc: fromUtc,
       toUtc: toUtc,
     );
+    // 游标裁剪：默认导出只带「自上次成功交付以来」的新行；没有游标
+    // （首次导出 / 刚清空过库）就是最近 12 h 全量。按天导出不走这条路径，
+    // 所以重取历史永远不会把游标推回去。
+    final delivered = trimDelivered(liveSegments, cursor);
     final auxLogs = <_AuxLog>[];
     for (final entry in const [
       ('zt-events.log', 'ZT events log'),
@@ -308,14 +324,15 @@ class _LogsViewState extends ConsumerState<LogsView> {
       filteredLogs,
       scopeName,
       auxLogs,
-      liveSegments,
+      delivered,
+      cursor,
     );
     logString += await encodeLogsTask(filteredLogs);
     for (final aux in auxLogs) {
       logString += '\n\n===== ${aux.title} =====\n${aux.text}';
     }
-    for (final seg in liveSegments) {
-      logString += '\n\n===== live: ${seg.name} =====\n${seg.text}';
+    for (final seg in delivered) {
+      logString += '\n\n===== live: ${seg.segment.name} =====\n${seg.segment.text}';
     }
     // 导出的完整包写在 App 私有 logs/export/（持久目录，不是 tmp）：
     // 即使保存到本地或上传 WebDAV 失败，这份文件仍留在手机上，可以再导一次；
@@ -338,7 +355,11 @@ class _LogsViewState extends ConsumerState<LogsView> {
     await plain.openRead().transform(gzip.encoder).pipe(gzFile.openWrite());
     await plain.safeDelete();
     await _pruneExportDir(exportDir);
-    return gzFile;
+    return _ExportArtifact(
+      file: gzFile,
+      segments: delivered,
+      baseCursor: cursor,
+    );
   }
 
   /// 导出包只留最近 10 份（约 10–15 MB），更旧的自动删除。
@@ -357,12 +378,18 @@ class _LogsViewState extends ConsumerState<LogsView> {
 
   Future<void> _handleExport() async {
     final appLocalizations = context.appLocalizations;
+    _ExportArtifact? artifact;
     final res = await globalState.safeRun<bool>(() async {
-      final file = await _buildExportFile();
-      final bytes = await file.readAsBytes();
+      final built = await _buildExportFile();
+      artifact = built;
+      final bytes = await built.file.readAsBytes();
       return await picker.saveFile('${utils.logFile}.gz', bytes) != null;
     }, title: appLocalizations.exportLogs);
     if (res != true || !mounted) return;
+    // 真正交付成功（保存框返回了路径）才推进游标：取消/失败一律不动，
+    // 下次导出还会带同一段 —— 宁可重复交付，不能漏行。
+    await _commitExportCursor(artifact);
+    if (!mounted) return;
     // 2026-12-03：成功后不再弹需要点「确定」的模态框（系统保存框已确认过一次），
     // 改用底部状态条，自动消失。
     context.showNotifier(appLocalizations.exportSuccess);
@@ -391,8 +418,9 @@ class _LogsViewState extends ConsumerState<LogsView> {
     }
 
     try {
-      final file = await _buildExportFile();
-      await DAVClient(dav).uploadLog(file.path, _remoteLogName());
+      final artifact = await _buildExportFile();
+      await DAVClient(dav).uploadLog(artifact.file.path, _remoteLogName());
+      await _commitExportCursor(artifact);
       closeDialog();
       if (!mounted) return;
       context.showNotifier(appLocalizations.uploadSuccess);
@@ -415,6 +443,16 @@ class _LogsViewState extends ConsumerState<LogsView> {
     }
   }
 
+
+  /// 交付成功后推进并落盘游标。失败只吞掉：游标落后最多导致下次重复交付，
+  /// 不会丢数据 —— 这是选错了方向代价更小的那一边。
+  Future<void> _commitExportCursor(_ExportArtifact? artifact) async {
+    if (artifact == null) return;
+    try {
+      final next = advanceCursor(artifact.baseCursor, artifact.segments);
+      await Preferences().setLogExportCursor(next.encode());
+    } catch (_) {}
+  }
 
   /// 远端文件名带时分：同一天可能导出多份（白天 / 夜间各一份），同名会互相覆盖。
   String _remoteLogName() {
@@ -456,7 +494,8 @@ class _LogsViewState extends ConsumerState<LogsView> {
     List<Log> logs,
     String scopeName,
     List<_AuxLog> auxLogs,
-    List<LiveSegment> live,
+    List<DeliveredSegment> live,
+    ExportCursor cursor,
   ) {
     final info = globalState.packageInfo;
     final buffer = StringBuffer()
@@ -468,6 +507,8 @@ class _LogsViewState extends ConsumerState<LogsView> {
       ..writeln(
         'platform: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
       )
+      // 行首时间始终是 UTC；这行记的是“日界/日包按哪个时区切”。
+      ..writeln('tzOffset: ${_tzOffsetLabel()}')
       ..writeln('bufferEntries: ${logs.length}');
     if (logs.isNotEmpty) {
       buffer
@@ -484,11 +525,21 @@ class _LogsViewState extends ConsumerState<LogsView> {
     // 旧文件是尚未迁移的原始明细，分卷是事实 + incident 段；两边都要带上。
     buffer.writeln('logFormatVersion: 3');
     buffer.writeln('logVerbosity: brief');
+    // 游标：这份包从「上次成功交付之后」开始；没有游标时就是最近 12 h。
+    // 研究侧靠 exportSince + cursorFrom 判断相邻两份包是否衔接，不必猜。
+    buffer.writeln('exportSince: ${cursor.isEmpty ? 'last-12h' : 'cursor'}');
+    for (final e in cursor.streams.entries) {
+      buffer.writeln(
+        'cursorFrom: ${e.key} ${e.value.seg} line=${e.value.line}',
+      );
+    }
     buffer.writeln('liveCount: ${live.length}');
-    for (final seg in live) {
+    for (final d in live) {
+      final seg = d.segment;
       final (first, last) = seg.range;
       buffer.writeln(
-        'live: ${seg.name} bytes=${seg.bytes} first=$first last=$last',
+        'live: ${seg.name} bytes=${seg.bytes} first=$first last=$last '
+        'fromLine=${d.startLine}',
       );
     }
     buffer.writeln('===== end of header =====');
@@ -714,6 +765,30 @@ class _LogsViewState extends ConsumerState<LogsView> {
       ),
     );
   }
+}
+
+/// 一次默认导出的产物：文件 + 本次实际交付的分卷 + 基线游标。
+/// 游标要等「保存成功 / 上传回读通过」才推进，所以三者必须一起传出去。
+class _ExportArtifact {
+  const _ExportArtifact({
+    required this.file,
+    required this.segments,
+    required this.baseCursor,
+  });
+
+  final File file;
+  final List<DeliveredSegment> segments;
+  final ExportCursor baseCursor;
+}
+
+/// 导出头里的时区标注：`+08:00 (480 min)`。
+/// 日界/日包按它切，行首时间仍是 UTC（两者不许混为一谈）。
+String _tzOffsetLabel() {
+  final minutes = DateTime.now().timeZoneOffset.inMinutes;
+  final abs = minutes.abs();
+  final sign = minutes < 0 ? '-' : '+';
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '$sign${two(abs ~/ 60)}:${two(abs % 60)} ($minutes min)';
 }
 
 /// 一个被导出的 aux 文件：名字、区块标题、正文，以及由正文扫描出的覆盖范围。

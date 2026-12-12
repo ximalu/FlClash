@@ -58,6 +58,23 @@ class Preferences {
     await preferences?.setInt('logBudgetMiB', mib);
   }
 
+  /// 导出游标（已交付位置，JSON 串）。编码/解码在 `log_cursor.dart`。
+  /// 只在交付成功（保存成功 / 上传回读通过）后写入；删除全部日志时一并清掉。
+  Future<String?> getLogExportCursor() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getString('logExportCursor');
+  }
+
+  Future<void> setLogExportCursor(String raw) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setString('logExportCursor', raw);
+  }
+
+  Future<void> clearLogExportCursor() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.remove('logExportCursor');
+  }
+
   /// 意图镜像：原生开机路径（系统「始终开启的 VPN」）不经过 Dart，
   /// 只能从 SharedPreferences 读「是否还有出口启用」。
   Future<void> saveNetworkIntent(String intentJson) async {
