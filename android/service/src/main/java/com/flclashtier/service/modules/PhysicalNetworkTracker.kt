@@ -217,14 +217,73 @@ internal class PhysicalNetworkTracker(context: Context) {
 
     /** DiagApp 快照里的 `zt` 段（写进导出的 app-diag.log）。 */
     private fun ztStateJson(): String {
-        val sb = StringBuilder(96)
+        val sb = StringBuilder(160)
         sb.append('{')
         sb.append("\"net\":\"").append(describe()).append('"')
         sb.append(",\"bindFailures\":").append(bindFailures)
-        sb.append(",\"lastBindErr\":").append(if (lastBindError == null) "null" else "\"$lastBindError\"")
+        sb.append(",\"lastBindErr\":").append(jsonOrNull(lastBindError))
+        sb.append(",\"netSel\":").append(netSelectionJson())
         sb.append('}')
         return sb.toString()
     }
+
+    /**
+     * D6 选网打分导出（2026-12-12）：把「这次为什么选它、其它候选为什么落选」写进快照。
+     *
+     * `DiagApp` 的 `nets` 段只说「有哪些网、各自能力」；换网判读还缺最后一跳：
+     * losing 标记、优先级分数、谁被选中。这三样只在候选池计算里存在，所以在这里导出。
+     * 只读：不重算 best、不清理候选、不触发任何回调。
+     *
+     * 每候选字段：id（netId）/ transports / iface / validated / losing / score / chosen。
+     * score 是 `priority()` 的原始分（0 = wifi，越小越优先）；它不参与任何判定，
+     * 只是把选择结果摊开给人看。
+     */
+    @Synchronized
+    private fun netSelectionJson(): String {
+        val now = System.currentTimeMillis()
+        val entries = candidates.entries
+            .filter { (_, value) -> value.capabilities != null }
+            .sortedWith(compareBy({ priority(it.value.capabilities!!) }, { it.key.toString() }))
+        val notLosing = entries.count { (_, value) -> !value.losing(now) }
+        val validated = entries.count { (_, value) -> value.validated }
+        val sb = StringBuilder(64 + entries.size * 110)
+        sb.append('{')
+        sb.append("\"known\":").append(entries.size)
+        sb.append(",\"notLosing\":").append(notLosing)
+        sb.append(",\"validated\":").append(validated)
+        sb.append(",\"list\":[")
+        entries.forEachIndexed { index, (network, candidate) ->
+            if (index > 0) sb.append(',')
+            val caps = candidate.capabilities!!
+            sb.append('{')
+            sb.append("\"id\":\"").append(network.toString()).append('"')
+            sb.append(",\"transports\":[").append(DiagApp.transports(caps)).append(']')
+            sb.append(",\"iface\":\"").append(escape(ifaceName(network))).append('"')
+            sb.append(",\"validated\":").append(candidate.validated)
+            sb.append(",\"losing\":").append(candidate.losing(now))
+            sb.append(",\"score\":").append(priority(caps))
+            sb.append(",\"chosen\":").append(network == best)
+            sb.append('}')
+        }
+        sb.append(']')
+        sb.append('}')
+        return sb.toString()
+    }
+
+    /** 接口名（wlan0 / rmnet_data0 …），拿不到就空串 —— 不能因为查询失败整行丢掉。 */
+    private fun ifaceName(network: Network): String = try {
+        connectivity?.getLinkProperties(network)?.interfaceName ?: ""
+    } catch (_: Throwable) {
+        ""
+    }
+
+    /** JSON 字符串字面量；null 保留成 null（不用空串冒充「没有失败」）。 */
+    private fun jsonOrNull(value: String?): String =
+        if (value == null) "null" else "\"" + escape(value) + "\""
+
+    /** 反斜杠与引号必须转义，否则整行 JSON 失效 —— 失败原因里常带双引号。 */
+    private fun escape(value: String): String =
+        value.replace("\\", "\\\\").replace("\"", "'")
 
     /**
      * 把 fd 绑到当前承载网络。

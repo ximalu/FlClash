@@ -230,7 +230,7 @@ internal object DiagApp {
         return sb.toString()
     }
 
-    private fun transports(caps: NetworkCapabilities?): String {
+    internal fun transports(caps: NetworkCapabilities?): String {
         if (caps == null) return ""
         val out = mutableListOf<String>()
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) out += "\"wifi\""
