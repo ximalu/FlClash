@@ -104,6 +104,19 @@ mixin CoreInterface {
     required String platform,
   });
 
+  /// 日志容量预算（字节）：只写入 Go 侧，**下一次打开日志管线时**生效
+  /// （热改预算要重开正在写的文件句柄，不值得）。返回 Go 侧钳制后的生效值。
+  /// 0 或负数 = 恢复默认（64 MiB）。档位是 UI 的事，Go 只做 8–512 MiB 钳制。
+  FutureOr<int> setLogBudget(int bytes);
+
+  /// 日志库占用快照（只读，不触发清理）。
+  /// 键：liveBytes/archiveBytes/limitBytes/archives/oldestDay/newestDay/exceeded。
+  FutureOr<Map<String, dynamic>> logStats();
+
+  /// 把设备时区偏移（分钟，东八区 = 480）推给 Go，固定本次运行的日志日界。
+  /// 只影响分卷/日包的「日」边界；行首时间始终是 UTC。
+  FutureOr<bool> setLogTimezone(int offsetMin);
+
   /// 组网偏好（A1/A2）：只改 `zerotier.json` 里给出的字段。
   /// 关掉组网不清 network-id；改 ID 也不改「已停用」。下次启动 VPN 生效。
   FutureOr<bool> setZeroTierConfig({String? networkId, bool? enabled});
@@ -455,6 +468,35 @@ abstract class CoreHandlerInterface with CoreInterface {
       method: CoreMethod.archiveDays,
       arguments: {'appVersion': appVersion, 'platform': platform},
       timeout: const Duration(seconds: 60),
+    );
+    return data ?? false;
+  }
+
+  @override
+  Future<int> setLogBudget(int bytes) async {
+    final data = await _invokeMethod<int>(
+      method: CoreMethod.setLogBudget,
+      arguments: {'bytes': bytes},
+      timeout: const Duration(seconds: 5),
+    );
+    return data ?? 0;
+  }
+
+  @override
+  Future<Map<String, dynamic>> logStats() async {
+    final data = await _invokeMethod<Map<String, dynamic>>(
+      method: CoreMethod.logStats,
+      timeout: const Duration(seconds: 10),
+    );
+    return data ?? const {};
+  }
+
+  @override
+  Future<bool> setLogTimezone(int offsetMin) async {
+    final data = await _invokeMethod<bool>(
+      method: CoreMethod.setLogTimezone,
+      arguments: {'offsetMin': offsetMin},
+      timeout: const Duration(seconds: 5),
     );
     return data ?? false;
   }

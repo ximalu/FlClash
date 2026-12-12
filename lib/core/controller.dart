@@ -257,6 +257,22 @@ class CoreController {
     return _interface.setZeroTierConfig(networkId: networkId, enabled: enabled);
   }
 
+  /// 日志容量预算（字节）：写入 Go，下次打开日志管线生效。返回钳制后的生效值。
+  Future<int> setLogBudget(int bytes) {
+    return Future.value(_interface.setLogBudget(bytes));
+  }
+
+  /// 日志库占用快照（只读）。
+  Future<Map<String, dynamic>> logStats() async {
+    final data = await _interface.logStats();
+    return Map<String, dynamic>.from(data);
+  }
+
+  /// 设备时区偏移（分钟）推给 Go，固定日志日界（行首时间仍是 UTC）。
+  Future<bool> setLogTimezone(int offsetMin) {
+    return Future.value(_interface.setLogTimezone(offsetMin));
+  }
+
   void resetTraffic() {
     _interface.resetTraffic();
   }

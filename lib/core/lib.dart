@@ -52,10 +52,28 @@ class CoreLib extends CoreHandlerInterface {
       await service?.shutdown();
       throw StateError(syncError);
     }
+    // 日志设置（容量预算 + 设备时区）：连接建立后、VPN 打开日志管线之前推给 Go。
+    // Go 只在**打开管线那一刻**读这两个值，所以必须在这里推，而不是等用户
+    // 打开设置页；失败也不影响启动（Go 保持默认 64 MiB / UTC 日界）。
+    try {
+      await _pushLogSettings().timeout(const Duration(seconds: 2));
+    } catch (error) {
+      commonPrint.log(
+        'push log settings failed: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+    }
     return CoreLifecycleResult(
       revision: revision,
       outcome: CoreLifecycleOutcome.applied,
     );
+  }
+
+  /// 把持久化的日志预算与设备时区推给 Go。只读 SharedPreferences，不改其它状态。
+  Future<void> _pushLogSettings() async {
+    final mib = await Preferences().getLogBudgetMiB();
+    await setLogBudget(mib << 20);
+    await setLogTimezone(DateTime.now().timeZoneOffset.inMinutes);
   }
 
   @override

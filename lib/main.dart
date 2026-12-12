@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rust_api/rust_api.dart';
 
 import 'application.dart';
+import 'providers/log_library.dart';
 import 'providers/network.dart';
 import 'common/common.dart';
 
@@ -28,6 +29,9 @@ Future<void> main() async {
     );
     // 启动偏好：不阻塞首帧，失败只记日志。
     unawaited(maybeRestoreVpnOnLaunch(container));
+    // 日志设置（容量预算 + 设备时区）：core 已连上时立刻推给 Go；
+    // 没连上也无害 —— CoreLib.start() 在 VPN 启动前会再推一次。
+    unawaited(pushLogSettingsToCore());
     // 自动日归档：启动时懒补做一次，之后每 30 分钟看一次（正确性在 Go 侧）。
     unawaited(LogArchiver.start());
   } catch (e, s) {

@@ -46,6 +46,18 @@ class Preferences {
     await preferences?.setBool('ztLogCapture', value);
   }
 
+  /// 日志容量上限（MiB，设置页 9 档）。默认 64，与 Go 侧 `LogBudgetDefault` 一致。
+  /// 这里只存“用户的档位选择”；真正生效的值由 Go 钳制（8–512 MiB）后返回。
+  Future<int> getLogBudgetMiB() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getInt('logBudgetMiB') ?? 64;
+  }
+
+  Future<void> setLogBudgetMiB(int mib) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setInt('logBudgetMiB', mib);
+  }
+
   /// 意图镜像：原生开机路径（系统「始终开启的 VPN」）不经过 Dart，
   /// 只能从 SharedPreferences 读「是否还有出口启用」。
   Future<void> saveNetworkIntent(String intentJson) async {

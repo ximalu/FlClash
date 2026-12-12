@@ -42,6 +42,9 @@ enum CoreMethod {
   resetLogs,
   wipeLogs,
   archiveDays,
+  setLogTimezone,
+  setLogBudget,
+  logStats,
   setZeroTierConfig,
 }
 

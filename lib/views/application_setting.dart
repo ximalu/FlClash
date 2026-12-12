@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/log_library.dart';
 import 'package:fl_clash/providers/network.dart';
 import 'package:fl_clash/providers/zt_logs.dart';
 import 'package:fl_clash/state.dart';
@@ -237,6 +240,108 @@ class ZeroTierLogItem extends ConsumerWidget {
   }
 }
 
+/// 日志容量（2026-12-12）：9 档上限 + 占用/覆盖状态行。
+///
+/// 状态行三个数字全部来自 Go 的 `logStats`（只读、不触发清理）：
+/// 已用（live + 日包）、上限（Go 钳制后的生效值）、覆盖（有日包的天数）。
+/// 改档只影响**后续打开的管线**（热改要重开正在写的文件句柄），
+/// 所以文案必须写明「下次连接 VPN 生效」，不能让用户以为立刻腾出了空间。
+class LogLibraryItem extends ConsumerWidget {
+  const LogLibraryItem({super.key});
+
+  static String _size(int bytes) {
+    if (bytes <= 0) return '0 MB';
+    final mib = bytes / (1 << 20);
+    if (mib >= 100) return '${mib.round()} MB';
+    return '${mib.toStringAsFixed(1)} MB';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(logLibraryProvider);
+    final limitBytes = state.limitBytes > 0
+        ? state.limitBytes
+        : state.budgetMiB << 20;
+    final subtitle = StringBuffer(
+      '已用 ${_size(state.usedBytes)} / 上限 ${_size(limitBytes)}',
+    );
+    final coverage = state.coverageLabel;
+    if (coverage != null) {
+      subtitle.write(' · 覆盖 $coverage');
+    }
+    if (state.exceeded) {
+      subtitle.write(' · 超出上限：下次归档会删最旧日包');
+    }
+    if (state.error != null) {
+      subtitle.write(' · 统计暂不可用');
+    }
+    return ListItem(
+      title: const Text('日志容量'),
+      subtitle: Text(subtitle.toString()),
+      trailing: Text('${state.budgetMiB} MB'),
+      onTap: () => _showBudgetDialog(context, ref),
+    );
+  }
+
+  Future<void> _showBudgetDialog(BuildContext context, WidgetRef ref) async {
+    // 打开设置时刷新一次统计：占用是“当下”的事实，不能拿上次启动的快照糊弄。
+    unawaited(ref.read(logLibraryProvider.notifier).refresh());
+    final initial = logBudgetStepsMiB.indexOf(
+      ref.read(logLibraryProvider).budgetMiB,
+    );
+    var index = initial < 0 ? logBudgetDefaultIndex : initial;
+    final saved = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('日志容量上限'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${logBudgetStepsMiB[index]} MB',
+                style: Theme.of(ctx).textTheme.headlineSmall,
+              ),
+              Slider(
+                value: index.toDouble(),
+                min: 0,
+                max: (logBudgetStepsMiB.length - 1).toDouble(),
+                divisions: logBudgetStepsMiB.length - 1,
+                label: '${logBudgetStepsMiB[index]} MB',
+                onChanged: (value) => setState(() => index = value.round()),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '容量是唯一会删数据的原因：超出上限时删最旧的日包（先删最旧整天，'
+                '不按天数硬删）。改了立刻保存，但当前已打开的网络仍按旧上限，'
+                '下次连接 VPN 才生效。',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, index),
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == null || !context.mounted) return;
+    await ref.read(logLibraryProvider.notifier).setBudgetMiB(
+      logBudgetStepsMiB[saved],
+    );
+    if (!context.mounted) return;
+    context.showNotifier('已保存：下次连接 VPN 生效');
+  }
+}
+
 class CrashlyticsItem extends ConsumerWidget {
   const CrashlyticsItem({super.key});
 
@@ -367,6 +472,7 @@ class ApplicationSettingView extends StatelessWidget {
       const AnimateTabItem(),
       const OpenLogsItem(),
       const ZeroTierLogItem(),
+      if (system.isAndroid) const LogLibraryItem(),
       const CloseConnectionsItem(),
       const UsageItem(),
       if (system.isAndroid) const CrashlyticsItem(),
