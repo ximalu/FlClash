@@ -181,6 +181,29 @@ Go 侧 `[ZT-DIAG]` 正文键：`t` `reason` `status` `sendErrno` `goroutines` `s
 多个端点同时 `EHOSTUNREACH` = 上层路由/默认网络没了；
 `EAFNOSUPPORT` 重复出现 = socket 地址族与目标不匹配（家宽无 v6 常见）。
 
+### 6.3 D4 per-peer 业务帧（`d=4`，10 s）
+
+`reason=peer-frames`：窗口内**只要有帧**就写一条（没业务一行不写）。
+统计点在 adapter：出向（TUN→ZT）按**目的** IP 计 `tx`，入向（ZT→TUN）按**源** IP 计 `rx`。
+
+```json
+{"t":"2026-12-12T02:03:04.000Z","reason":"peer-frames","d":4,"windowMs":10000,
+ "peers":2,"tx":140,"rx":138,
+ "top":[{"addr":"192.168.196.81","tx":120,"rx":118},{"addr":"192.168.196.30","tx":20,"rx":20}],
+ "peersOmitted":0,"dropped":0}
+```
+
+| 键 | 含义 | 不能当成 |
+|---|---|---|
+| `addr` | 对端的 **ZT 分配 IP**（不是 node address：L2 层本地拿不到映射） | 设备身份 |
+| `tx`/`rx` | 本窗口内经 adapter 的业务帧数（已 NAT 改写的那类） | 对端实际收到/发出的帧数（中间还有 ZT 加密与重传） |
+| `peers` | 本窗有活动的对端数 | 网络成员总数 |
+| `peersOmitted` | 未进入 `top` 的对端数 | 条数 |
+| `dropped` | 表满（64）而未能归入对端的帧数，累计值 | 0 = 无丢记；**>0 说明对端数超预期** |
+
+判读：全局 `snat/dnat` 前进但某对端 `tx` 停了 = 流量只剩其他对端；
+两边同时停 = 业务整体停了（看 `dnat` 与 `wire rx` 分层判）。
+
 ## 7. 行预算与截断
 
 | 流 | 行上限 | 超出行为 |

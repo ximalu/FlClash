@@ -99,7 +99,8 @@
 - D7：已由 `[SYS]` 覆盖；
 - D1：**已实现**。C 环 32→256 槽；Go 侧 200 ms 取走、1 s 结算一个窗口（zt-diag `d=1`），
   按（端点, errno）聚合 top-16 + `endpointsOmitted`，环溢出计入 `missed`；没失败不落盘。
-- D4：缺 per-peer 业务帧计数；
+- D4：**已实现**。adapter 在 NAT 改写处按对端 ZT IP 计 tx/rx（`peerframes.go`），
+  10 s 窗口求差后写 zt-diag `d=4`（top-8 + `peersOmitted` + `dropped`），没业务不落盘。
 - D5：mihomo adapter 已在 core 内，缺摘要读取。
 
 **因此「先出肉身」是错误判断**：七项里四项数据源已现成，剩下三项是接线而非新架构。

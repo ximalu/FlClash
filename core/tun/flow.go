@@ -189,6 +189,7 @@ func (f *flowRouter) tickLoop() {
 			f.adapter.Cleanup(now)
 			f.logDataPathStats(now)
 			f.logPeerDigest(now)
+			f.logPeerFrames(now)
 		}
 	}
 }
@@ -327,7 +328,41 @@ var (
 	// peerDigestGate 管 D2 对端摘要的节奏（10 s 心跳 + 结构变化触发）。
 	// 与 datapath 的沉默策略独立：计数冻结时它照样输出。
 	peerDigestGate zerotier.PeerDigestGate
+
+	// D4：per-peer 业务帧的 10 s 窗口（保存上一窗的累计快照用来求差）。
+	peerFramePrev []zerotier.PeerFrameSample
+	peerFrameAt   time.Time
+	peerFrameInit bool
 )
+
+// logPeerFrames 写 D4 per-peer 业务帧窗口（10 s）：zt-diag 的 d=4 记录。
+//
+// 只在窗口内真的有过帧才落盘；全局 snat/dnat 仍看 datapath 行。
+// 上一窗快照用于求差：累计值直接写会变成「历史总量」，判不出「这十秒谁停了」。
+func (f *flowRouter) logPeerFrames(now time.Time) {
+	if f.adapter == nil {
+		return
+	}
+	if !peerFrameAt.IsZero() && now.Sub(peerFrameAt) < 10*time.Second {
+		return
+	}
+	cur := f.adapter.PeerFrameTotals()
+	if !peerFrameInit {
+		peerFramePrev, peerFrameInit, peerFrameAt = cur, true, now
+		return
+	}
+	window := now.Sub(peerFrameAt)
+	prev := peerFramePrev
+	peerFramePrev, peerFrameAt = cur, now
+	deltas := zerotier.PeerFrameDeltas(prev, cur)
+	if len(deltas) == 0 {
+		return
+	}
+	w := zerotier.BuildPeerFrameWindow(deltas, window, f.adapter.PeerFrameDropped())
+	if b, err := w.JSON(now, "peer-frames"); err == nil {
+		zerotier.EmitDiag(b)
+	}
+}
 
 // peerDigestReason 是 D2 记录写进 zt-diag 时的 reason（与其它 DiagSnapshot 的原因同属
 // 一个过滤维度，事后可以只挑这一种记录看）。

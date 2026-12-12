@@ -68,11 +68,17 @@ type Adapter struct {
 	// goroutine while snatOut/HandlePacket run on the tunLoop goroutine.
 	// Per-packet logging used to sit on this path and throttled the consumer;
 	// counters keep observability without paying for formatting + log I/O.
-	framesRx  atomic.Uint64
-	snatN     atomic.Uint64
-	dnatN     atomic.Uint64
-	arpReqN   atomic.Uint64
-	mssClampN atomic.Uint64 // TCP SYN/SYN-ACK 的 MSS 被下调的次数
+	framesRx atomic.Uint64
+	snatN    atomic.Uint64
+	dnatN    atomic.Uint64
+
+	// D4：per-peer 业务帧（key: netip.Addr → *peerFrameCounters）。
+	// 热路径只做一次 Load + 一次原子加；新对端才建条目（有上限，见 peerframes.go）。
+	peerFrames       sync.Map
+	peerFramesN      atomic.Int64
+	peerFrameDropped atomic.Uint64
+	arpReqN          atomic.Uint64
+	mssClampN        atomic.Uint64 // TCP SYN/SYN-ACK 的 MSS 被下调的次数
 }
 
 // NewAdapter creates the adapter for an engine-backed FrameSender.
@@ -421,6 +427,10 @@ func (a *Adapter) snatOut(cfg Snapshot, pkt []byte) []byte {
 	}
 	if rw := rewriteIPv4SrcDst(pkt, local, netip.Addr{}); rw != nil {
 		a.snatN.Add(1)
+		// D4：这个包的「对端」是目的地址 —— 出向业务帧由我们发给谁。
+		if dst, ok := IPv4Dst(pkt); ok {
+			a.notePeer(dst, true)
+		}
 		return rw
 	}
 	return pkt
@@ -437,6 +447,10 @@ func (a *Adapter) forwardDnat(pkt []byte) {
 					if rw := rewriteIPv4SrcDst(pkt, netip.Addr{}, a.tunIPv4); rw != nil {
 						n := a.dnatN.Add(1)
 						coldStart.markFirstData(n)
+						// D4：入向业务帧的「对端」是源地址 —— 谁在跟我们说话。
+						if src, ok := IPv4Src(pkt); ok {
+							a.notePeer(src, false)
+						}
 						a.forward(rw)
 						return
 					}
