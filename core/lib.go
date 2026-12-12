@@ -40,7 +40,16 @@ func init() {
 	// 写入会阻塞。分开以后 ZT 事件不受这两个开关影响，缓冲也不会被业务连接日志挤掉。
 	zerotier.Logger = func(level, format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)
-		zerotier.ZtEventRecord(level, msg)
+		// 新格式优先：ZT 事件（含 [ZT-SOCKET] bind）进 zt-events 流。
+		// 管线未打开（VPN 未运行的早期行）才退回旧文件 —— 这是旧文件的最后
+		// 一个生产入口，迁移完成后它只会在「VPN 未启动」时被写入。
+		tag := "ZT"
+		if level == "warn" {
+			tag = "ZT-WARN"
+		}
+		if !zerotier.EmitEvent(tag, "%s", msg) {
+			zerotier.ZtEventRecord(level, msg)
+		}
 		logLevel := log.INFO
 		if level == "warn" {
 			logLevel = log.WARNING
