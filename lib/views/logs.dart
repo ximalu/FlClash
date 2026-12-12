@@ -353,6 +353,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       Directory('$home/logs/live'),
       fromUtc: fromUtc,
       toUtc: toUtc,
+      offsetMin: DateTime.now().timeZoneOffset.inMinutes,
     );
     // 游标裁剪：默认导出只带「自上次成功交付以来」的新行；没有游标
     // （首次导出 / 刚清空过库）就是最近 12 h 全量。按天导出不走这条路径，

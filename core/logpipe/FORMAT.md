@@ -10,7 +10,7 @@
 
 | 路径 | 内容 | 切分 |
 |---|---|---|
-| `logs/live/<stream>-<YYYYMMDD>-<0\|1>.log` | 写入端唯一落点 | 每 12 h 一卷，`0`=00:00–11:59 UTC，`1`=12:00–23:59 UTC |
+| `logs/live/<stream>-<YYYYMMDD>-<0\|1>.log` | 写入端唯一落点 | 每 12 h 一卷；文件名日期/半卷是**创建时的本地墙钟**（`Layout.Location`）：`0`=本地 00:00–11:59，`1`=本地 12:00–23:59。读取端一律用正文 UTC 时间戳判窗口 |
 | `logs/archive/<YYYY-MM-DD>.log.gz` | 日包（当天各流按顺序拼接） | 按 `Layout.Location` 的日界 |
 | `logs/export/*.log.gz` | 一次性导出包（header + aux 段 + live 段） | 每次导出一个文件，保留 10 份 |
 
@@ -60,7 +60,7 @@
 
 | TAG | 触发 | 关键字段 |
 |---|---|---|
-| `ZT` | VPN 启动 | `run=` `verbosity=` `format=2` `tz=UTC` |
+| `ZT` | VPN 启动 | `run=` `verbosity=` `format=2` `tz=<UTC\|+08:00>`（**实际日界时区**，不是硬编码） |
 | `ZT` | 数据面采样 | `datapath wire rx=…p/…B proc=… | frames rx= snat= dnat= … | tun ok=… | …` |
 | `ZT-SOCKET` | socket 绑定/重建 | `rebind-ok/failed reason= prevGen= newGen=` |
 | `ZT-NODE` | node 重建 | `restart-ok/failed reason= prevGen= newGen=` |

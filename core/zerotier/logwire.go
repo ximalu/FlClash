@@ -23,6 +23,7 @@ import "C"
 
 import (
 	"encoding/binary"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -150,7 +151,7 @@ func ztLogOpen() {
 	ztLogPipe, ztLogStop = p, stop
 	ztLogMu.Unlock()
 
-	p.Critical(logpipe.Events, "ZT", "run start run=%d verbosity=%s format=2 tz=UTC", uint64(ztLogRuns.Load()), p.Stats().Verbosity)
+	p.Critical(logpipe.Events, "ZT", "run start run=%d verbosity=%s format=2 tz=%s", uint64(ztLogRuns.Load()), p.Stats().Verbosity, tzLabel())
 	go ztLogLoop(p, stop)
 }
 
@@ -186,6 +187,24 @@ func logLocation() *time.Location {
 		return time.UTC
 	}
 	return time.FixedZone("local", int(off)*60)
+}
+
+// tzLabel 把日界时区写成 `UTC` / `+08:00`。
+//
+// 必须写实际值：文件名里的“日/半卷”是**创建时的本地墙钟**，研究侧要能用
+// 启动行自解释“这份日志是按哪个时区切的”（2026-12-12 审计 P2-2：这里曾硬编码 tz=UTC）。
+func tzLabel() string {
+	loc := logLocation()
+	if loc == time.UTC {
+		return "UTC"
+	}
+	_, off := time.Now().In(loc).Zone()
+	sign := "+"
+	if off < 0 {
+		sign = "-"
+		off = -off
+	}
+	return fmt.Sprintf("%s%02d:%02d", sign, off/3600, (off%3600)/60)
 }
 
 func currentPipe() *logpipe.Pipeline {

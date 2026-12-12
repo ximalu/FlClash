@@ -3,15 +3,25 @@ import 'dart:io';
 
 /// 12h 分卷（`logs/live/<stream>-<YYYYMMDD>-<0|1>.log`）的读取与窗口筛选。
 ///
-/// 为什么单独一个文件：这段逻辑要能被单测覆盖，而「上传时恰好换卷」正是它最容易
-/// 出错的地方 —— 列表拿到之后、读取之前新卷出现，只读一遍就会漏掉它。
+/// ## 时间语义（2026-12-12 审计后重定义，见 CONTRACT §3）
 ///
-/// 两个约定（与 Go 侧 logarchive 一致，不许各写一套）：
-/// 1. 文件名里的日期/半卷是 **UTC**（Android 上 Go 的 Local 就是 UTC）；
-/// 2. 0 = 00:00–11:59 UTC，1 = 12:00–23:59 UTC。
+/// 1. **正文时间戳是唯一证据**：每行行首是 UTC（带 `Z`）。窗口判定、导出范围、
+///    “这段有没有数据”全部以正文首/末时间戳为准。
+/// 2. **文件名只是标签**：`<YYYYMMDD>-<0|1>` 是**创建那一刻的本地墙钟**
+///    （Go 侧 `LivePath` 用 `Layout.Location`），0 = 本地 00:00–11:59，
+///    1 = 本地 12:00–23:59。设备改时区后旧文件的标签不会自动改写，所以它
+///    **不能**被当成“UTC 日期”或“按当前时区重新解释的日期”来算窗口。
+/// 3. 没有可解析时间戳的文件（空卷/损坏卷）不参与任何时间窗 —— 没有内容就
+///    没有证据可丢；把它当成“覆盖 12 小时”才会真的误导。
+///
+/// 历史教训：旧实现按 `DateTime.utc(<文件名日期>)` 推算分卷窗口，在 +8 时区
+/// 会把**当前正在写的分卷**判成“不在最近 12h 窗口内”而整卷漏掉导出
+/// （审计 P0-1）。
 class LiveSegment {
   final String name;
   final String stream;
+
+  /// 文件名里的日期（本地墙钟的“日”），只作标签/排序/分组用。
   final DateTime dayUtc;
   final int half;
   final String text;
@@ -24,8 +34,6 @@ class LiveSegment {
     required this.text,
   });
 
-  DateTime get startUtc => dayUtc.add(Duration(hours: half * 12));
-  DateTime get endUtc => startUtc.add(const Duration(hours: 12));
   int get bytes => text.length;
 
   /// 同一分卷的裁剪副本（导出时按游标裁掉已交付的前缀）。
@@ -38,7 +46,7 @@ class LiveSegment {
     text: newText,
   );
 
-  /// 首/末时间戳（原样返回，不改时区）：与 archive 包的 ScanRange 同形。
+  /// 正文里的首/末时间戳（原样返回，不改时区）：与 archive 包的 ScanRange 同形。
   (String, String) get range {
     String first = '-';
     String last = '-';
@@ -49,6 +57,22 @@ class LiveSegment {
       last = m.group(1)!;
     }
     return (first, last);
+  }
+
+  /// 真实覆盖区间（UTC）。null = 没有任何可解析的时间戳。
+  (DateTime, DateTime)? get coveredUtc {
+    final (first, last) = range;
+    final f = _parseUtc(first);
+    final l = _parseUtc(last);
+    if (f == null || l == null) return null;
+    return (f, l);
+  }
+
+  static DateTime? _parseUtc(String s) {
+    if (s == '-' || s.isEmpty) return null;
+    // 行首时间是 `YYYY-MM-DD HH:MM:SS`，按 UTC 解释；带 Z 的旧行同样兼容。
+    final normalized = s.contains('T') || s.endsWith('Z') ? s : '${s.replaceFirst(' ', 'T')}Z';
+    return DateTime.tryParse(normalized)?.toUtc();
   }
 
   static final _nameRe = RegExp(r'^(.+)-(\d{8})-([01])\.log$');
@@ -77,15 +101,22 @@ class LiveSegment {
   }
 }
 
-/// 分卷的时间窗是否与 [fromUtc, toUtc) 相交（用来决定「最近 12 小时」到底含哪些卷）。
-bool intersects(LiveSegment s, DateTime fromUtc, DateTime toUtc) =>
-    s.startUtc.isBefore(toUtc) && s.endUtc.isAfter(fromUtc);
+/// 分卷是否与 [fromUtc, toUtc) 相交 —— **只看正文时间戳**。
+///
+/// 空卷/无时间戳的卷返回 false：它没有内容，参与窗口只会制造“我导出了但它
+/// 其实是空的”错觉。末尾 +1s 容差让正好落在边界上的最后一行也算进来。
+bool intersects(LiveSegment s, DateTime fromUtc, DateTime toUtc) {
+  final covered = s.coveredUtc;
+  if (covered == null) return false;
+  return covered.$1.isBefore(toUtc) &&
+      covered.$2.add(const Duration(seconds: 1)).isAfter(fromUtc);
+}
 
 /// 本地日标签 → UTC 时间窗。
 ///
 /// 日包按**本地日**切（Go 侧 `Layout.Location` 用 Dart 推下来的偏移），
-/// 而分卷文件名仍是 UTC —— 两边必须用同一个偏移换算，否则 +8 时区会错 8 小时，
-/// 导出的“某一天”实际上是本地 08:00 到次日 08:00。
+/// 而分卷正文是 UTC —— 两边必须用同一个偏移换算。注意：这只用于“我要取哪一天”，
+/// 具体某个分卷是否落在这天，仍由 `intersects` 按正文时间判定。
 (DateTime, DateTime) utcWindowOfLocalDay(DateTime localDay, int offsetMin) {
   final start = DateTime.utc(
     localDay.year,
@@ -102,10 +133,18 @@ Future<List<LiveSegment>> collectDaySegments(
   int offsetMin = 0,
 }) {
   final (start, end) = utcWindowOfLocalDay(localDay, offsetMin);
-  return collectLiveSegments(dir, fromUtc: start, toUtc: end);
+  return collectLiveSegments(
+    dir,
+    fromUtc: start,
+    toUtc: end,
+    offsetMin: offsetMin,
+  );
 }
 
-/// 日包文件名 → UTC 日期（`2026-12-07.log.gz`）。
+/// 日包文件名 → 本地日标签（`2026-12-07.log.gz`）。
+///
+/// 日包名在 Go 侧由 `ArchivePath` 用归档时刻的本地日生成；这里只做**标签解析**，
+/// 不把它当成 UTC 日。
 DateTime? archiveDayOf(String name) {
   final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})\.log\.gz$').firstMatch(name);
   if (m == null) return null;
@@ -121,10 +160,9 @@ DateTime? archiveDayOf(String name) {
 /// 可归档的日期（降序，**本地日标签**）。
 ///
 /// 两个来源取并集：
-///   - `logs/archive/*.log.gz`：已经生成的日包 —— **live 被清掉后只剩它**，
-///     只看 live 的话“前天的归档”就永远选不到了（日包还在也没用）；
-///   - `logs/live/*`：还没归档、或今天/昨天的分卷（文件名是 UTC，要按
-///     [offsetMin] 换成本地日标签；一个半卷可能跨两个本地日，两边都列）。
+///   - `logs/archive/*.log.gz`：已经生成的日包 —— **live 被清掉后只剩它**；
+///   - `logs/live/*`：还没归档的分卷。标签取**正文首/末时间戳换成本地日**
+///     （内容才是证据；文件名标签在改时区后不可靠）。没有时间戳的卷不产生标签。
 Future<List<DateTime>> availableArchiveDays(
   Directory liveDir, {
   Directory? archiveDir,
@@ -145,13 +183,22 @@ Future<List<DateTime>> availableArchiveDays(
     for (final f in (await liveDir.list().toList()).whereType<File>()) {
       final meta = LiveSegment.parseName(f.uri.pathSegments.last);
       if (meta == null) continue;
+      String text;
+      try {
+        text = await f.readAsString();
+      } on FileSystemException {
+        continue;
+      }
+      final seg = meta.withText(text);
+      final covered = seg.coveredUtc;
+      if (covered == null) continue;
       DateTime localDayOf(DateTime utc) {
         final local = utc.add(Duration(minutes: offsetMin));
         return DateTime.utc(local.year, local.month, local.day);
       }
 
-      days.add(localDayOf(meta.startUtc));
-      days.add(localDayOf(meta.endUtc.subtract(const Duration(seconds: 1))));
+      days.add(localDayOf(covered.$1));
+      days.add(localDayOf(covered.$2));
     }
   } on FileSystemException {
     // 同上
@@ -162,17 +209,18 @@ Future<List<DateTime>> availableArchiveDays(
 
 /// 读取 [dir] 下与窗口相交的分卷。
 ///
+/// 两段筛选：
+///   1. **粗筛（低开销）**：按文件名日期 ±30h 排除明显不在窗口附近的卷。
+///      这一步只用来少读文件，**不作为证据**（改名/改时区都不影响结论）。
+///   2. **精筛（证据）**：读正文，用首/末时间戳判断是否真的与窗口相交。
+///
 /// 为什么默认读两遍：上传的一瞬间可能正好跨过 12:00，新半卷在「列目录之后、
-/// 读取之前」出现。第二遍只读新出现的文件（按名字去重），所以：
-///   - 换卷不会漏掉新卷；
-///   - 已读过的文件不会重复计入（也不会读到两倍内容）。
-/// 文件是 append-only 的，读到的永远是某个前缀。header 里的 `bytes=` 只证明
-/// “这份导出里该段实际包含多少字节”，可以用它对账 header 与正文、识别截断；
-/// **不能**当作“该卷完整”的证明 —— 活动卷在导出时本来就没有固定终态。
+/// 读取之前」出现。第二遍只读新出现的文件（按名字去重）。
 Future<List<LiveSegment>> collectLiveSegments(
   Directory dir, {
   required DateTime fromUtc,
   required DateTime toUtc,
+  int offsetMin = 0,
   int passes = 2,
   Duration passDelay = const Duration(milliseconds: 120),
   Future<void> Function(int completedPass)? onPass,
@@ -189,20 +237,17 @@ Future<List<LiveSegment>> collectLiveSegments(
       final name = f.uri.pathSegments.last;
       final meta = LiveSegment.parseName(name);
       if (meta == null || seen.containsKey(name)) continue;
-      if (!intersects(meta, fromUtc, toUtc)) continue;
+      if (!_maybeNear(meta, fromUtc, toUtc, offsetMin)) continue;
       String text;
       try {
         text = await f.readAsString();
       } on FileSystemException {
         continue;
       }
-      seen[name] = LiveSegment(
-        name: meta.name,
-        stream: meta.stream,
-        dayUtc: meta.dayUtc,
-        half: meta.half,
-        text: text,
-      );
+      if (text.isEmpty) continue; // 空卷不算“覆盖过一段时间”
+      final seg = meta.withText(text);
+      if (!intersects(seg, fromUtc, toUtc)) continue;
+      seen[name] = seg;
     }
     if (pass + 1 < passes) {
       if (onPass != null) {
@@ -214,4 +259,22 @@ Future<List<LiveSegment>> collectLiveSegments(
   }
   final out = seen.values.toList()..sort((a, b) => a.name.compareTo(b.name));
   return out;
+}
+
+/// 粗筛：文件名日期（创建时的本地日）是否可能落在窗口附近。
+/// 取 ±30h：足够覆盖“本地日标签 vs UTC 窗口”的最大错位（≤14h）再加一整天的余量。
+bool _maybeNear(
+  LiveSegment m,
+  DateTime fromUtc,
+  DateTime toUtc,
+  int offsetMin,
+) {
+  final fromLocal = fromUtc.add(Duration(minutes: offsetMin));
+  final toLocal = toUtc.add(Duration(minutes: offsetMin));
+  final lo = DateTime.utc(fromLocal.year, fromLocal.month, fromLocal.day)
+      .subtract(const Duration(hours: 30));
+  final hi = DateTime.utc(toLocal.year, toLocal.month, toLocal.day)
+      .add(const Duration(hours: 30));
+  final label = DateTime.utc(m.dayUtc.year, m.dayUtc.month, m.dayUtc.day);
+  return !label.isBefore(lo) && !label.isAfter(hi);
 }
