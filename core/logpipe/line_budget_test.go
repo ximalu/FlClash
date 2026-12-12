@@ -48,3 +48,32 @@ func TestStreamLinesCarrySeq(t *testing.T) {
 		t.Fatalf("missing per-stream seq:\n%s", got)
 	}
 }
+
+// 行首必须带显式 UTC 标记。
+func TestLineCarriesUTCZone(t *testing.T) {
+	h := newHarness(t, nil)
+	h.p.Event(Events, "ZT", "run start")
+	if err := h.p.Close("test"); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	got := h.sink(Events).all()
+	if !strings.Contains(got, "Z [ZT] run start") {
+		t.Fatalf("missing Z zone marker:\n%s", got)
+	}
+}
+
+// 截断必须自述：分析侧不能把「字段缺失」当成真值。
+func TestTruncationIsMarked(t *testing.T) {
+	h := newHarness(t, nil)
+	h.p.Event(Events, "ZT", "pad=%s", strings.Repeat("z", 2000))
+	if err := h.p.Close("test"); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	got := h.sink(Events).all()
+	if !strings.Contains(got, "trunc=1") {
+		t.Fatalf("truncated line not marked:\n%s", got)
+	}
+	if strings.Contains(got, strings.Repeat("z", 300)) {
+		t.Fatalf("event line should be truncated:\n%s", got)
+	}
+}

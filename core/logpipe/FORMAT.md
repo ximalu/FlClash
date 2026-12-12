@@ -1,0 +1,153 @@
+# 日志格式 v2
+
+> 生效：`feat/log-library` 之后的版本。`[ZT] run start … format=2` 标记格式版本。
+> **政策**：不承担历史格式兼容。升级前把旧日志导出保存 → 升级 → 清空旧目录 → 新库从空开始。
+> 本文是唯一的字段定义来源；实现与文档不一致时，以本文为准并修实现。
+
+---
+
+## 1. 文件布局
+
+| 路径 | 内容 | 切分 |
+|---|---|---|
+| `logs/live/<stream>-<YYYYMMDD>-<0\|1>.log` | 写入端唯一落点 | 每 12 h 一卷，`0`=00:00–11:59 UTC，`1`=12:00–23:59 UTC |
+| `logs/archive/<YYYY-MM-DD>.log.gz` | 日包（当天各流按顺序拼接） | 按 `Layout.Location` 的日界 |
+| `logs/export/*.log.gz` | 一次性导出包（header + aux 段 + live 段） | 每次导出一个文件，保留 10 份 |
+
+写入端只有一条：`logpipe`。旧滚动文件（`zt-datapath.log` / `zt-diag.log`）已停写；
+`zt-events.log`（bind 行）与 `app-diag.log`（Kotlin 直写）是过渡期仅存的两个例外。
+
+---
+
+## 2. 行语法
+
+```
+<UTC 时间>Z [<TAG>] <正文> | <元数据>
+```
+
+示例：
+
+```
+2026-12-12 01:23:45Z [ZT-SOCKET] rebind-ok reason="connectivity changed" prevGen=84 newGen=85 | w=1797029025000 m=88213 b=a1b2c3d4 r=7 s=85 n=6 i=0 q=421
+```
+
+- 行首固定 20 字节：`2006-01-02 15:04:05` + `Z`。**必须带 `Z`**；不带就是格式错误。
+- `[TAG]` 是事件类别，见 §4。取件端按 `^(.{19})Z? \[` 兼容旧行（旧行没有 Z）。
+- 正文是单行文本；结构化载荷（diag）是**一整条 JSON**，不换行。
+- 元数据在 ` | ` 之后，`key=value` 空格分隔；空值省略该键。
+
+---
+
+## 3. 元数据字段
+
+| 键 | 类型 | 含义 | 生命周期 |
+|---|---|---|---|
+| `w` | int64 | 墙钟 epoch 毫秒（UTC） | 绝对时间；会被用户改时钟影响 |
+| `m` | int64 | 单调毫秒（自本进程管线启动） | 只在本进程内可比 |
+| `b` | hex8 | bootId（系统启动标识） | 跨进程、同一开机周期内相同 |
+| `r` | uint16 | runId（一次 VPN 运行实例） | 每次启动 VPN +1；重启 App 不复位计数逻辑 |
+| `s` | uint64 | socketGen（socket 代次） | 每次 rebind 变化 |
+| `n` | uint64 | nodeGen（node 代次） | 每次 node 重建变化 |
+| `i` | uint16 | incidentId（故障过程编号，0=不在段内） | 一次故障过程一个号 |
+| `q` | uint64 | **每流**自增行号 | 每流每 run 从 1 开始；断号 = 真丢行 |
+| `trunc` | 1 | 正文超预算被截断 | 出现即表示该行不完整 |
+
+**判断缺口**：同一 `(b, r, stream)` 内 `q` 不连续 → 中间有行丢失；`q` 重置只会在新 run 发生。
+
+---
+
+## 4. 事件字典
+
+| TAG | 触发 | 关键字段 |
+|---|---|---|
+| `ZT` | VPN 启动 | `run=` `verbosity=` `format=2` `tz=UTC` |
+| `ZT` | 数据面采样 | `datapath wire rx=…p/…B proc=… | frames rx= snat= dnat= … | tun ok=… | …` |
+| `ZT-SOCKET` | socket 绑定/重建 | `rebind-ok/failed reason= prevGen= newGen=` |
+| `ZT-NODE` | node 重建 | `restart-ok/failed reason= prevGen= newGen=` |
+| `ZT-INC` | 故障过程开/收 | `open id= reason= firstFail=` / 结束时 `id= state=` |
+| `ZT-NET` | 网络变化 | `transport from= to=` / `local addresses …` |
+| `ZT-SWITCH` | 换网场次摘要 | 见 §5（**derived**） |
+| `ZT-DIAG` | 诊断快照 | 正文是 JSON（§6） |
+| `ZT-ARCH` | 归档结果 | `built= missing= evicted=` |
+| `ZT-LOG` | 日志自身异常 | `senderr ring overflow dropped=` |
+
+---
+
+## 5. 语义红线（读之前先看这节）
+
+### 5.1 三个通道不能互相替代
+
+| 通道 | 回答 | 不能回答 |
+|---|---|---|
+| `datapath … wire rx` | 物理层还收不收包 | 业务是否通 |
+| `… snat` | 有没有出向业务 | 对端是否收到 |
+| `… dnat` | 有没有入向业务帧 | 谁发的、走哪条路 |
+
+**恢复只认 `dnat`**。`wire` 一直有接收 ≠ 已恢复（历史 64 个现场里 63 个如此）。
+
+### 5.2 `[ZT-SWITCH]` 是派生记录（`derived=1`）
+
+| 字段 | 真实含义 | 不能当成 |
+|---|---|---|
+| `start` | 本场次记录建立时刻 | 故障起点（可晚于真实起点，实测最大 772 s） |
+| `count` | 场次内计数器快照 | rebind 次数（实测与 rebind 行数不等） |
+| `firstDnat` | 相对 `start` 的偏移 | 完整中断时长 |
+
+**故障起点**用 `[最后正常采样, 首个异常事件]` 区间表达，不要用 `start`。
+
+### 5.3 计数是累计值
+
+`snat` / `dnat` / `frames rx` / `tun ok` 都是**进程内累计**，跨进程不可直接相减；
+跨代次（`s`/`n` 变化）相减会得到负数——那是 epoch 边界，不是「流量归零」。
+
+---
+
+## 6. JSON 载荷（`[ZT-DIAG]` / `app-diag`）
+
+- 一整条 JSON 占一行，不换行；解析时从第一个 `{` 起读（前缀由管线补）。
+- 时间字段 `t` 是 ISO8601 且**必须带偏移**：Go 侧 `…Z`，Kotlin 侧 `…+08:00`。
+- 未知字段只忽略、不报错；新增字段不改版本号，删除/改语义必须升 `format`。
+
+Go 侧 `[ZT-DIAG]` 正文键：`t` `reason` `status` `sendErrno` `goroutines` `sock` `metrics`
+（`restarting` `framesTx` `framesRx` 在非 nil 引擎时存在）。
+
+---
+
+## 7. 行预算与截断
+
+| 流 | 行上限 | 超出行为 |
+|---|---|---|
+| `zt-events` / `zt-datapath` | 240 B | 截断 + `trunc=1` |
+| `zt-diag` / `app-diag` | 4096 B | 截断 + `trunc=1` |
+
+截断后**不再有第二次机会**：需要完整载荷的事件应改用 JSON 流，而不是塞进事件行。
+
+---
+
+## 8. 解析示例
+
+```python
+import re, json
+LINE = re.compile(r'^(?P<ts>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)Z? \[(?P<tag>[^\]]+)\] (?P<msg>.*?)(?: \| (?P<meta>.*))?$')
+
+def parse(line):
+    m = LINE.match(line)
+    if not m:
+        return None
+    meta = dict(kv.split('=', 1) for kv in (m['meta'] or '').split() if '=' in kv)
+    body = m['msg']
+    payload = None
+    if '{' in body:
+        payload = json.loads(body[body.index('{'):])
+    return {'ts': m['ts'] + 'Z', 'tag': m['tag'], 'msg': body,
+            'meta': {k: int(v) if v.isdigit() else v for k, v in meta.items()},
+            'json': payload}
+```
+
+---
+
+## 9. 版本演进规则
+
+- 新增字段：不改 `format`，消费端必须忽略未知键。
+- 改字段语义 / 删除字段：`format` +1，旧包按旧版本解析。
+- 不为兼容旧格式增加读取分支；旧日志以文件形式保存，靠专用脚本离线解析。

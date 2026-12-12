@@ -173,8 +173,9 @@ func SwitchSummaryTick(now time.Time, snat, dnat uint64) {
 	}
 	switchMu.Unlock()
 	if out != "" {
-		// 走 zerotier.Logger → 落 zt-events.log（不受 UI 开关/日志等级过滤）。
-		Infof("%s", out)
+		// 只进新管线（zt-events 流）。旧 zt-events.log 不再承载场次摘要：
+		// 新格式是唯一来源，旧文件里保留它反而会制造两套时间刻度。
+		EmitEvent("ZT-SWITCH", "%s", out)
 	}
 }
 
@@ -195,8 +196,8 @@ func (s *switchRec) summary(snat, dnat uint64, tail string) string {
 		bind = "-"
 	}
 	return fmt.Sprintf(
-		"[ZT-SWITCH] %s start=%s detect=%s(%s) bind=%s(count=%d) rebind=%s(gen=%d) firstDnat=%s snat=%d dnat=%d | %s",
-		tail, s.startedAt.Format("2006-01-02 15:04:05.000"), pos(s.detectAt), detect,
+		"[ZT-SWITCH] %s start=%s detect=%s(%s) bind=%s(count=%d) rebind=%s(gen=%d) firstDnat=%s snat=%d dnat=%d derived=1 | %s",
+		tail, s.startedAt.UTC().Format("2006-01-02T15:04:05.000Z"), pos(s.detectAt), detect,
 		bind, s.bindCount, pos(s.rebindAt), s.rebindGen, pos(s.dnatAt), snat, dnat, AppNetLine(),
 	)
 }

@@ -247,6 +247,7 @@ type Meta struct {
 	NodeGen    uint64
 	IncidentID uint16
 	Seq        uint64 // 每流自增行号；0 = 不写（内存环行）
+	Trunc      bool   // 正文超预算被截断；写 trunc=1，避免「字段缺失」被当成真值
 }
 
 // AppendMeta 把元数据前缀追加到 dst，格式固定为 "w= m= b= r= s= n= i="。
@@ -271,6 +272,9 @@ func AppendMeta(dst []byte, m Meta) []byte {
 	if m.Seq > 0 {
 		dst = append(dst, ' ', 'q', '=')
 		dst = strconv.AppendUint(dst, m.Seq, 10)
+	}
+	if m.Trunc {
+		dst = append(dst, ' ', 't', 'r', 'u', 'n', 'c', '=', '1')
 	}
 	return dst
 }

@@ -144,7 +144,7 @@ func ztLogOpen() {
 	ztLogPipe, ztLogStop = p, stop
 	ztLogMu.Unlock()
 
-	p.Critical(logpipe.Events, "ZT", "run start run=%d verbosity=brief", uint64(ztLogRuns.Load()))
+	p.Critical(logpipe.Events, "ZT", "run start run=%d verbosity=brief format=2 tz=UTC", uint64(ztLogRuns.Load()))
 	go ztLogLoop(p, stop)
 }
 
@@ -182,6 +182,16 @@ func EmitDatapath(msg string) bool {
 		return false
 	}
 	return p.Event(logpipe.Datapath, "ZT", "%s", msg)
+}
+
+// EmitEvent 把一条事件写进 zt-events 流（供仍在旧路径上的调用点迁移过来）。
+// 管线未打开时返回 false，调用方自行决定是否保留旧路径。
+func EmitEvent(tag, format string, args ...any) bool {
+	p := currentPipe()
+	if p == nil {
+		return false
+	}
+	return p.Event(logpipe.Events, tag, format, args...)
 }
 
 // EmitDiag 把一条诊断快照写进 zt-diag 流。

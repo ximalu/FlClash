@@ -138,7 +138,7 @@ func diagAppend(line []byte) {
 // teardown-* / periodic …），事后可以按原因过滤。
 func (e *Engine) DiagSnapshot(reason string) {
 	rec := map[string]any{
-		"t":          time.Now().Format("2006-01-02T15:04:05.000"),
+		"t":          time.Now().UTC().Format("2006-01-02T15:04:05.000") + "Z",
 		"reason":     reason,
 		"status":     GetRuntimeStatus(),
 		"sendErrno":  wireSendErrnoSummary(),

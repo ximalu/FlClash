@@ -228,7 +228,7 @@ func (p *Pipeline) buildLineFor(s Stream, seq uint64, tag, format string, args .
 	if p.cfg.Gens != nil {
 		sg, ng = p.cfg.Gens()
 	}
-	meta := logring.AppendMeta(nil, logring.Meta{
+	m := logring.Meta{
 		WallMs:     now.UnixMilli(),
 		MonoMs:     p.monoMs(),
 		BootID:     p.cfg.BootID,
@@ -237,13 +237,17 @@ func (p *Pipeline) buildLineFor(s Stream, seq uint64, tag, format string, args .
 		NodeGen:    ng,
 		IncidentID: uint16(p.curIncident.Load()),
 		Seq:        seq,
-	})
+	}
+	meta := logring.AppendMeta(nil, m)
 
 	line := make([]byte, 0, 256)
 	// 行首时间必须是 **UTC**：现有 Go 侧日志（`[ZT] datapath` 等）就是 UTC，而 Dart
 	// 的 `dateTime` 是本地时间；取件端靠 _TS_DP 对 datapath 行做 +8h 换算。管线再引入
 	// 一套本地刻度，同一份文件就会出现两种时间基准——这是分析阶段最难发现的一类错。
 	line = now.UTC().AppendFormat(line, "2006-01-02 15:04:05")
+	// 显式 UTC 标记：不带 Z 时，读的人只能靠约定猜时区（历史事故：本地/UTC 两套
+	// 刻度混进同一份文件）。消费方正则一律写成 `...:SSZ? ` 以兼容新旧。
+	line = append(line, 'Z')
 	line = append(line, ' ', '[')
 	line = append(line, tag...)
 	line = append(line, ']', ' ')
@@ -251,13 +255,18 @@ func (p *Pipeline) buildLineFor(s Stream, seq uint64, tag, format string, args .
 	if s == Diag || s == AppDiag {
 		limit = streamLineBytes
 	}
-	budget := limit - len(line) - len(meta) - 3 // " | " + "\n"
+	// 预留 8 B 给可能追加的 trunc=1，避免截断标记本身把行撑破上限。
+	budget := limit - len(line) - len(meta) - 3 - 8 // " | " + "\n" + " trunc=1"
 	if budget < 16 {
 		budget = 16
 	}
 	msg := logring.Appendf(nil, format, args...)
-	if len(msg) > budget {
+	truncated := len(msg) > budget
+	if truncated {
 		msg = msg[:budget]
+		// 截断必须自述：否则分析侧只会看到「字段缺失」，把它当成真值。
+		m.Trunc = true
+		meta = logring.AppendMeta(nil, m)
 	}
 	line = append(line, msg...)
 	line = append(line, ' ', '|', ' ')
