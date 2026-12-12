@@ -70,6 +70,27 @@
 | `ZT-DIAG` | 诊断快照 | 正文是 JSON（§6） |
 | `ZT-ARCH` | 归档结果 | `built= missing= evicted=` |
 | `ZT-LOG` | 日志自身异常 | `senderr ring overflow dropped=` |
+| `SYS` | 系统状态（Android 广播/轮询） | 见 §4.1 |
+
+### 4.1 `[SYS]` 系统状态事件
+
+由 Kotlin `LogEvents` 采集（广播 + 起跑快照），经 `Core.invokeMethod(ztEvent)` 交给 Go 打时间戳。
+**事件时刻 = 系统状态变化时刻**，不是宏动作时刻。
+
+| 正文 | 触发 | 回答什么 |
+|---|---|---|
+| `[sys] start wifi=1 screen=1 doze=0 powersave=0 charger=1` | VPN 启动 | 起跑基线：后面所有变化都对比这一行 |
+| `[wifi] state=DISABLED\|DISABLING\|ENABLED\|ENABLING` | `WIFI_STATE_CHANGED_ACTION` | **用户关了 Wi-Fi**（不是 ZT 坏了） |
+| `[wifi] net=CONNECTED\|DISCONNECTED` | `NETWORK_STATE_CHANGED_ACTION` | 连上了/断开了某张 Wi-Fi，但射频没关 |
+| `[sys] airplane=1\|0` | `ACTION_AIRPLANE_MODE_CHANGED` | 飞行模式：全部网络被系统切断 |
+| `[power] screen=on\|off doze=0\|1` | `ACTION_SCREEN_ON/OFF` | 熄屏 / 进入待机的前兆 |
+| `[power] doze=1\|0` | `ACTION_DEVICE_IDLE_MODE_CHANGED` | Doze 进入/退出（事件驱动，不再靠轮询） |
+| `[power] powersave=1\|0` | `ACTION_POWER_SAVE_MODE_CHANGED` | 省电模式：厂商会冻结后台 |
+| `[power] charger=on\|off` | `ACTION_POWER_CONNECTED/DISCONNECTED` | 充电策略变化（影响 Doze 与网络保持） |
+| `[app] upgraded` | `ACTION_MY_PACKAGE_REPLACED` | 版本边界：新格式日志的起点 |
+
+判读纪律：**这些行只描述系统状态，不解释 ZT 行为**。`[wifi] state=DISABLED` 说明用户关了 Wi-Fi，
+不能反推 ZT 的恢复机制；反过来，日志里没有 `[SYS]` 行也不等于系统状态没变（广播可能被系统合并/丢）。
 
 ---
 

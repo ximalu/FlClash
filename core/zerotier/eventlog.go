@@ -78,6 +78,11 @@ func NoteAppEvent(msg string) {
 	if len(msg) > 200 {
 		msg = msg[:200]
 	}
+	// 新格式优先：系统状态事件进 zt-events 流（[SYS] 标签）。
+	// 管线未打开（VPN 未运行）时退回旧文件，保证开机/待机这类早期事件不丢。
+	if EmitEvent("SYS", "%s", msg) {
+		return
+	}
 	ZtEventRecord("info", msg)
 }
 
