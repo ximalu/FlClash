@@ -204,6 +204,26 @@ Go 侧 `[ZT-DIAG]` 正文键：`t` `reason` `status` `sendErrno` `goroutines` `s
 判读：全局 `snat/dnat` 前进但某对端 `tx` 停了 = 流量只剩其他对端；
 两边同时停 = 业务整体停了（看 `dnat` 与 `wire rx` 分层判）。
 
+### 6.4 D5 mihomo 摘要（`d=5`，5 min）
+
+`reason=mihomo`：心跳性质，**零值也写一行**（否则「mihomo 没在干活」会被误读成「没日志」）。
+
+```json
+{"t":"2026-12-12T02:05:00.000Z","reason":"mihomo","d":5,"windowMs":300000,
+ "conns":4,"newConns":2,"upTotal":1048576,"downTotal":8388608,"memMB":37,
+ "dialErr":3,"dnsErr":1}
+```
+
+| 键 | 含义 | 不能当成 |
+|---|---|---|
+| `conns` / `newConns` | 当前活动连接数 / 本窗新建的连接数 | 连接成功率 |
+| `upTotal` / `downTotal` | mihomo 统计的累计字节（跨窗口可相减） | ZT 的流量（那是 `datapath wire`） |
+| `memMB` | mihomo 统计的内存（MB，整数） | 进程总内存 |
+| `dialErr` / `dnsErr` | **从 mihomo 日志行分类计数**的拨号/DNS 失败增量 | 权威失败计数（mihomo 无失败计数器；仅提示） |
+
+判读：`conns` 归零 + `dialErr` 涨 = 代理侧不可用；
+`dnsErr` 集中出现而 `dialErr` 不多 = 解析层出问题（看配置的 DNS 策略）。
+
 ## 7. 行预算与截断
 
 | 流 | 行上限 | 超出行为 |

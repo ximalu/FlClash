@@ -101,7 +101,8 @@
   按（端点, errno）聚合 top-16 + `endpointsOmitted`，环溢出计入 `missed`；没失败不落盘。
 - D4：**已实现**。adapter 在 NAT 改写处按对端 ZT IP 计 tx/rx（`peerframes.go`），
   10 s 窗口求差后写 zt-diag `d=4`（top-8 + `peersOmitted` + `dropped`），没业务不落盘。
-- D5：mihomo adapter 已在 core 内，缺摘要读取。
+- D5：**已实现**。statistic 包直接读（conns/newConns/累计流量/内存真值）+ 日志行分类计数
+  dial/DNS 失败（非权威，已注记），5 min 心跳写 zt-diag `d=5`。
 
 **因此「先出肉身」是错误判断**：七项里四项数据源已现成，剩下三项是接线而非新架构。
 本批按上表实现，不再把 D 归入未来。

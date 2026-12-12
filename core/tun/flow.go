@@ -190,6 +190,7 @@ func (f *flowRouter) tickLoop() {
 			f.logDataPathStats(now)
 			f.logPeerDigest(now)
 			f.logPeerFrames(now)
+			f.logMihomoDigest(now)
 		}
 	}
 }
@@ -333,6 +334,11 @@ var (
 	peerFramePrev []zerotier.PeerFrameSample
 	peerFrameAt   time.Time
 	peerFrameInit bool
+
+	// D5：mihomo 摘要的 5 min 节奏 + 上一窗的失败累计值（求差用）。
+	mihomoAt   time.Time
+	mihomoDial uint64
+	mihomoDns  uint64
 )
 
 // logPeerFrames 写 D4 per-peer 业务帧窗口（10 s）：zt-diag 的 d=4 记录。
@@ -360,6 +366,28 @@ func (f *flowRouter) logPeerFrames(now time.Time) {
 	}
 	w := zerotier.BuildPeerFrameWindow(deltas, window, f.adapter.PeerFrameDropped())
 	if b, err := w.JSON(now, "peer-frames"); err == nil {
+		zerotier.EmitDiag(b)
+	}
+}
+
+// logMihomoDigest 写 D5 mihomo 摘要（5 min 心跳，zt-diag d=5）。
+//
+// 5 min 而不是 10 s：mihomo 的连接/流量是慢变量，高频写只会把日志撑大；
+// 而失败计数是窗口内的增量，5 min 粒度足够看出「什么时候开始失败」。
+// 心跳性质：即使全零也写一行，否则「mihomo 没在干活」会被误读成「没日志」。
+func (f *flowRouter) logMihomoDigest(now time.Time) {
+	if !mihomoAt.IsZero() && now.Sub(mihomoAt) < mihomoDigestGap {
+		return
+	}
+	startMihomoErrWatch()
+	window := mihomoDigestGap
+	if !mihomoAt.IsZero() {
+		window = now.Sub(mihomoAt)
+	}
+	mihomoAt = now
+	d, dial, dns := collectMihomoDigest(window, mihomoDial, mihomoDns, now)
+	mihomoDial, mihomoDns = dial, dns
+	if b, err := d.JSON(now, mihomoDigestReason); err == nil {
 		zerotier.EmitDiag(b)
 	}
 }
