@@ -1,7 +1,11 @@
 package logarchive
 
 import (
+	"bytes"
+	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -33,6 +37,14 @@ type FileSink struct {
 
 	rollovers uint64
 	writeErrs uint64
+
+	// 本卷自述：每卷关闭（换卷或停止）时写一行 [SEG]，让「缺行/异常结束」
+	// 可以机械判断，而不是靠文件大小猜。
+	lines int64
+	first string
+	last  string
+	qmin  uint64
+	qmax  uint64
 }
 
 // NewFileSink 创建一个分卷写端；构造函数不建文件（首行写入时才创建）。
@@ -79,7 +91,55 @@ func (s *FileSink) WriteLine(line []byte) error {
 		}
 		s.size++
 	}
+	s.noteLineLocked(line)
 	return nil
+}
+
+// noteLineLocked 记录本卷的首末时间与行号范围（只读行首与尾部，零分配）。
+func (s *FileSink) noteLineLocked(line []byte) {
+	if len(line) < 20 || line[4] != '-' || line[10] != ' ' {
+		return
+	}
+	ts := string(line[:19])
+	if s.first == "" {
+		s.first = ts
+	}
+	s.last = ts
+	s.lines++
+	// q= 在 meta 尾部：只扫最后 96 字节，避免整行扫描。
+	tail := line
+	if len(tail) > 96 {
+		tail = tail[len(tail)-96:]
+	}
+	if i := bytes.Index(tail, []byte(" q=")); i >= 0 {
+		j := i + 3
+		k := j
+		for k < len(tail) && tail[k] >= '0' && tail[k] <= '9' {
+			k++
+		}
+		if v, err := strconv.ParseUint(string(tail[j:k]), 10, 64); err == nil {
+			if s.qmin == 0 || v < s.qmin {
+				s.qmin = v
+			}
+			if v > s.qmax {
+				s.qmax = v
+			}
+		}
+	}
+}
+
+// writeFooterLocked 在关闭当前卷之前写一行自述。失败只计错，不阻塞。
+func (s *FileSink) writeFooterLocked(reason string) {
+	if s.f == nil || s.lines == 0 {
+		return
+	}
+	line := fmt.Sprintf("[SEG] stream=%s file=%s lines=%d bytes=%d first=%s last=%s q=%d..%d closed=%s\n",
+		s.stream, filepath.Base(s.curPath), s.lines, s.size,
+		s.first, s.last, s.qmin, s.qmax, reason)
+	if _, err := s.f.WriteString(line); err != nil {
+		s.writeErrs++
+	}
+	s.lines, s.first, s.last, s.qmin, s.qmax = 0, "", "", 0, 0
 }
 
 // ensureLocked 保证当前有一个正确的文件句柄（首次写入或跨 12:00 时换卷）。
@@ -89,9 +149,11 @@ func (s *FileSink) ensureLocked() error {
 		return nil
 	}
 	if s.f != nil {
-		// 大小闸门：先把这个文件改名成 .1，再开新文件（与旧 logfile 行为一致）。
+		// 换卷前先写本卷自述，再关闭（跨 12:00 与大小闸门两条路径共用）。
+		s.writeFooterLocked("rotate")
+		_ = s.f.Close()
+		// 大小闸门：把这个文件改名成 .1（与旧 logfile 行为一致）。
 		if s.size >= s.maxBytes {
-			_ = s.f.Close()
 			_ = os.Rename(s.curPath, s.curPath+".1")
 		}
 		s.f = nil
@@ -120,6 +182,7 @@ func (s *FileSink) Close() error {
 	if s.f == nil {
 		return nil
 	}
+	s.writeFooterLocked("close")
 	err := s.f.Close()
 	s.f = nil
 	return err
