@@ -51,6 +51,16 @@ const maxLineBytes = 240
 // 数据损失，所以这两条流单独给 4 KB（与 maxFormatLen 对齐）。
 const streamLineBytes = 4096
 
+// datapathLineBytes 是数据面摘要的单行预算。
+//
+// 这一行的正文约 600–800 B（25 个计数 + phys + peerRx）。若沿用事件流的 240 B，
+// 会被截成半行并标 trunc=1 —— 实测这等于把 snat/dnat/peerRx 全部丢掉。
+// 2048 B × 1024 槽 = 2 MB，与原来 8192×256 的内存相当。
+const datapathLineBytes = 2048
+
+// datapathQueueSlots 是数据面摘要流的队列槽数（1/s 峰值，1024 槽 ≈ 17 分钟缓冲）。
+const datapathQueueSlots = 1024
+
 // structuredQueueSlots 是 diag / app-diag 的队列槽数。
 // 4096 B × 256 槽 = 1 MB/流；这两条流是 1 行/分钟级，256 槽 ≈ 4 小时缓冲。
 const structuredQueueSlots = 256
@@ -141,6 +151,9 @@ func New(cfg Config) (*Pipeline, error) {
 		slots, slotSize := cfg.QueueSlots, logring.SlotSize
 		if s == Diag || s == AppDiag {
 			slots, slotSize = structuredQueueSlots, streamLineBytes
+		}
+		if s == Datapath {
+			slots, slotSize = datapathQueueSlots, datapathLineBytes
 		}
 		ln := &lane{stream: s, sink: g, w: logring.NewWriterSized(g, slots, slotSize)}
 		p.lanes = append(p.lanes, ln)
@@ -254,6 +267,9 @@ func (p *Pipeline) buildLineFor(s Stream, seq uint64, tag, format string, args .
 	limit := maxLineBytes
 	if s == Diag || s == AppDiag {
 		limit = streamLineBytes
+	}
+	if s == Datapath {
+		limit = datapathLineBytes
 	}
 	// 预留 8 B 给可能追加的 trunc=1，避免截断标记本身把行撑破上限。
 	budget := limit - len(line) - len(meta) - 3 - 8 // " | " + "\n" + " trunc=1"

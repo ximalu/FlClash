@@ -77,3 +77,22 @@ func TestTruncationIsMarked(t *testing.T) {
 		t.Fatalf("event line should be truncated:\n%s", got)
 	}
 }
+
+// 数据面摘要约 600–800 B，不能被 240 B 截断（否则 snat/dnat/peerRx 全丢）。
+func TestDatapathLineNotTruncated(t *testing.T) {
+	h := newHarness(t, nil)
+	pad := strings.Repeat("d", 700)
+	if !h.p.Event(Datapath, "ZT", "datapath %s", pad) {
+		t.Fatal("rejected")
+	}
+	if err := h.p.Close("test"); err != nil {
+		t.Fatal(err)
+	}
+	got := h.sink(Datapath).all()
+	if !strings.Contains(got, pad) {
+		t.Fatalf("datapath line truncated: %d bytes", len(got))
+	}
+	if strings.Contains(got, "trunc=1") {
+		t.Fatalf("datapath line should not be truncated")
+	}
+}
