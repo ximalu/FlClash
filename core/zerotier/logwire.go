@@ -125,9 +125,9 @@ func ztLogOpen() {
 		Layout: logarchive.Layout{
 			LiveDir:    filepath.Join(home, "logs", "live"),
 			ArchiveDir: filepath.Join(home, "logs", "archive"),
-			// Android 上 Go 的 time.Local 就是 UTC（见 eventlog.go），所以日包按
-			// UTC 日切。要改成用户本地日需要 Dart 把时区偏移传下来（待办）。
-			Location: time.UTC,
+			// 日界用设备本地时区：Dart 启动时把偏移推下来（setLogTimezone）。
+			// 行首时间始终是 UTC；这里只影响分卷命名与日包日切。
+			Location: logLocation(),
 			// 容量预算与日归档同源（设置页写入）。
 			MaxBytes: LogBudget(),
 		},
@@ -162,6 +162,26 @@ func ztLogClose(reason string) {
 		close(stop)
 	}
 	_ = p.Close(reason)
+}
+
+// ztTZOffsetMin 是设备时区偏移（分钟，东八区=480）；0 = 未设置（按 UTC）。
+var ztTZOffsetMin atomic.Int32
+
+// SetLogTimezone 由 Dart 在启动时调用，把设备时区偏移固定到本次 run。
+// 只影响分卷/日包的「日」边界，不影响行首时间（始终 UTC）。
+func SetLogTimezone(offsetMin int) {
+	if offsetMin < -14*60 || offsetMin > 14*60 {
+		return
+	}
+	ztTZOffsetMin.Store(int32(offsetMin))
+}
+
+func logLocation() *time.Location {
+	off := ztTZOffsetMin.Load()
+	if off == 0 {
+		return time.UTC
+	}
+	return time.FixedZone("local", int(off)*60)
 }
 
 func currentPipe() *logpipe.Pipeline {

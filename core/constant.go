@@ -126,6 +126,8 @@ const (
 	// appDiag：Kotlin 的 DiagApp 把系统/App 快照推给 Go。与 ztEvent 分开，
 	// 因为它是结构化 JSON，落 zt-diag 流（[APP] 标签），不是事件行。
 	appDiagMethod CoreMethod = "appDiag"
+	// setLogTimezone：Dart 启动时把设备时区偏移（分钟）推给 Go，固定本次 run 的日界。
+	setLogTimezoneMethod CoreMethod = "setLogTimezone"
 	// resetLogs：日志导出成功后清空本机日志文件（datapath + events），
 	// 让每次导出只包含上次导出之后的新内容（#79，2026-12-03）。
 	resetLogsMethod CoreMethod = "resetLogs"

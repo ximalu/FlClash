@@ -326,6 +326,16 @@ func handleMethodCall(call *MethodCall, response MethodResponse) {
 		zerotier.NoteAppEvent(args.Msg)
 		response.success(true)
 		return
+	case setLogTimezoneMethod:
+		args := struct {
+			OffsetMin int `json:"offsetMin"`
+		}{}
+		if !decodeMethodArguments(call, response, &args) {
+			return
+		}
+		zerotier.SetLogTimezone(args.OffsetMin)
+		response.success(true)
+		return
 	case appDiagMethod:
 		// Kotlin 的系统/App 快照：优先写入 zt-diag 流（统一归档），
 		// 管线未开时才落备用文件，避免 App 自己维护一套分卷。
