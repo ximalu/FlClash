@@ -161,6 +161,32 @@ final logLibraryProvider = NotifierProvider<LogLibrary, LogLibraryState>(
   LogLibrary.new,
 );
 
+/// 自动上传开关（默认**关**）。
+///
+/// 开关 ≠ 同意：默认关；没配 WebDAV 时即使打开也不会传任何东西
+/// （调度层会静静返回）。真正上传由 `LogDeliveryManager` 每 30 min 看一次。
+class LogAutoUpload extends Notifier<bool> {
+  @override
+  bool build() {
+    unawaited(_load());
+    return false;
+  }
+
+  Future<void> _load() async {
+    final value = await Preferences().getLogAutoUpload();
+    if (ref.mounted) state = value;
+  }
+
+  Future<void> setEnabled(bool value) async {
+    state = value;
+    await Preferences().setLogAutoUpload(value);
+  }
+}
+
+final logAutoUploadProvider = NotifierProvider<LogAutoUpload, bool>(
+  LogAutoUpload.new,
+);
+
 /// 启动时把存量预算与设备时区推给 Go（失败静默：Go 侧保持默认）。
 ///
 /// CoreLib.start() 已经会推一次；这个函数给 main() 兜底用 —— 首帧之前

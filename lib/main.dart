@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rust_api/rust_api.dart';
 
 import 'application.dart';
+import 'manager/manager.dart';
 import 'providers/log_library.dart';
 import 'providers/network.dart';
 import 'common/common.dart';
@@ -34,6 +35,8 @@ Future<void> main() async {
     unawaited(pushLogSettingsToCore());
     // 自动日归档：启动时懒补做一次，之后每 30 分钟看一次（正确性在 Go 侧）。
     unawaited(LogArchiver.start());
+    // 日志交付：自动上传（默认关）+ 交付记录。与归档同节拍，互不影响。
+    unawaited(LogDeliveryManager.start());
   } catch (e, s) {
     runApp(
       MaterialApp(

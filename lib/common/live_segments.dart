@@ -81,17 +81,28 @@ class LiveSegment {
 bool intersects(LiveSegment s, DateTime fromUtc, DateTime toUtc) =>
     s.startUtc.isBefore(toUtc) && s.endUtc.isAfter(fromUtc);
 
-/// 某一天（UTC 日）的全部分卷，升序。归档入口用：时间范围是整个自然日。
+/// 本地日标签 → UTC 时间窗。
+///
+/// 日包按**本地日**切（Go 侧 `Layout.Location` 用 Dart 推下来的偏移），
+/// 而分卷文件名仍是 UTC —— 两边必须用同一个偏移换算，否则 +8 时区会错 8 小时，
+/// 导出的“某一天”实际上是本地 08:00 到次日 08:00。
+(DateTime, DateTime) utcWindowOfLocalDay(DateTime localDay, int offsetMin) {
+  final start = DateTime.utc(
+    localDay.year,
+    localDay.month,
+    localDay.day,
+  ).subtract(Duration(minutes: offsetMin));
+  return (start, start.add(const Duration(days: 1)));
+}
+
+/// 某一天（本地日标签）的全部分卷，升序。归档入口用：时间范围是整个自然日。
 Future<List<LiveSegment>> collectDaySegments(
   Directory dir,
-  DateTime dayUtc,
-) {
-  final start = DateTime.utc(dayUtc.year, dayUtc.month, dayUtc.day);
-  return collectLiveSegments(
-    dir,
-    fromUtc: start,
-    toUtc: start.add(const Duration(days: 1)),
-  );
+  DateTime localDay, {
+  int offsetMin = 0,
+}) {
+  final (start, end) = utcWindowOfLocalDay(localDay, offsetMin);
+  return collectLiveSegments(dir, fromUtc: start, toUtc: end);
 }
 
 /// 日包文件名 → UTC 日期（`2026-12-07.log.gz`）。
@@ -107,15 +118,17 @@ DateTime? archiveDayOf(String name) {
   return dt;
 }
 
-/// 可归档的日期（降序）。
+/// 可归档的日期（降序，**本地日标签**）。
 ///
 /// 两个来源取并集：
 ///   - `logs/archive/*.log.gz`：已经生成的日包 —— **live 被清掉后只剩它**，
 ///     只看 live 的话“前天的归档”就永远选不到了（日包还在也没用）；
-///   - `logs/live/*`：还没归档、或今天/昨天的分卷。
+///   - `logs/live/*`：还没归档、或今天/昨天的分卷（文件名是 UTC，要按
+///     [offsetMin] 换成本地日标签；一个半卷可能跨两个本地日，两边都列）。
 Future<List<DateTime>> availableArchiveDays(
   Directory liveDir, {
   Directory? archiveDir,
+  int offsetMin = 0,
 }) async {
   final days = <DateTime>{};
   if (archiveDir != null) {
@@ -131,7 +144,14 @@ Future<List<DateTime>> availableArchiveDays(
   try {
     for (final f in (await liveDir.list().toList()).whereType<File>()) {
       final meta = LiveSegment.parseName(f.uri.pathSegments.last);
-      if (meta != null) days.add(meta.dayUtc);
+      if (meta == null) continue;
+      DateTime localDayOf(DateTime utc) {
+        final local = utc.add(Duration(minutes: offsetMin));
+        return DateTime.utc(local.year, local.month, local.day);
+      }
+
+      days.add(localDayOf(meta.startUtc));
+      days.add(localDayOf(meta.endUtc.subtract(const Duration(seconds: 1))));
     }
   } on FileSystemException {
     // 同上

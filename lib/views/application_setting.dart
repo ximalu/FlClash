@@ -342,6 +342,28 @@ class LogLibraryItem extends ConsumerWidget {
   }
 }
 
+/// 自动上传（默认关）：勾了且已配 WebDAV 时，每天把上一整天的日包自动推上去。
+///
+/// 副标题必须写清两道门（开关 + WebDAV），否则用户会以为“打开就一定在传”。
+class LogAutoUploadItem extends ConsumerWidget {
+  const LogAutoUploadItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(logAutoUploadProvider);
+    return ListItem.toggle(
+      title: const Text('自动上传日志'),
+      subtitle: const Text(
+        '默认关闭。开启且已绑定 WebDAV 时，每天把上一整天的日包自动上传（失败 30 分钟后重试）',
+      ),
+      value: enabled,
+      onChanged: (value) => ref
+          .read(logAutoUploadProvider.notifier)
+          .setEnabled(value),
+    );
+  }
+}
+
 class CrashlyticsItem extends ConsumerWidget {
   const CrashlyticsItem({super.key});
 
@@ -473,6 +495,7 @@ class ApplicationSettingView extends StatelessWidget {
       const OpenLogsItem(),
       const ZeroTierLogItem(),
       if (system.isAndroid) const LogLibraryItem(),
+      if (system.isAndroid) const LogAutoUploadItem(),
       const CloseConnectionsItem(),
       const UsageItem(),
       if (system.isAndroid) const CrashlyticsItem(),

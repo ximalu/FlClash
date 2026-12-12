@@ -61,6 +61,16 @@ class App {
         false;
   }
 
+  /// 用系统分享面板交付一个 App 私有目录里的文件（日志导出包 / 日包）。
+  /// 原生侧走 FileProvider（`content://` + 临时读授权），不会暴露路径。
+  Future<bool> shareFile({required String path, String? mime}) async {
+    return await methodChannel.invokeMethod<bool>('shareFile', {
+          'path': path,
+          'mime': mime,
+        }) ??
+        false;
+  }
+
   Future<ImageProvider?> getPackageIcon(String packageName) async {
     final path = await methodChannel.invokeMethod<String>('getPackageIcon', {
       'packageName': packageName,

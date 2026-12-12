@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 日志交付：只开放 App 私有 files/ 与 cache/。日志导出包在 <filesDir>/logs/export/，
+     分享必须走 content:// 而不是 file://，否则 Android 7+ 会抛 FileUriExposedException。 -->
+<paths>
+    <files-path name="home" path="." />
+    <cache-path name="cache" path="." />
+</paths>

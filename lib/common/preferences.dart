@@ -75,6 +75,40 @@ class Preferences {
     await preferences?.remove('logExportCursor');
   }
 
+  /// 自动上传开关（默认**关**）。开关 ≠ 同意：默认值必须是关，
+  /// 且只在已配置 WebDAV 时才真的会传（没配置就静静待着）。
+  Future<bool> getLogAutoUpload() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getBool('logAutoUpload') ?? false;
+  }
+
+  Future<void> setLogAutoUpload(bool value) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setBool('logAutoUpload', value);
+  }
+
+  /// 自动上传已完成的日期（`YYYY-MM-DD`），避免每 30 分钟重复传同一份。
+  Future<String?> getLogAutoUploadDay() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getString('logAutoUploadDay');
+  }
+
+  Future<void> setLogAutoUploadDay(String day) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setString('logAutoUploadDay', day);
+  }
+
+  /// 最近一次交付（分享/保存/上传）的结果，JSON 串；编码在 log_delivery_manager。
+  Future<String?> getLastLogDelivery() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getString('lastLogDelivery');
+  }
+
+  Future<void> setLastLogDelivery(String raw) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setString('lastLogDelivery', raw);
+  }
+
   /// 意图镜像：原生开机路径（系统「始终开启的 VPN」）不经过 Dart，
   /// 只能从 SharedPreferences 读「是否还有出口启用」。
   Future<void> saveNetworkIntent(String intentJson) async {

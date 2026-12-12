@@ -6,7 +6,9 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/dav_client.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/manager/manager.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -34,6 +36,9 @@ class _LogsViewState extends ConsumerState<LogsView> {
 
   List<Log> _logs = [];
 
+  /// 上次交付的结果（分享/保存/上传）。失败时状态条上给重试入口。
+  LogDeliveryRecord? _lastDelivery;
+
   /// 默认停在 ZeroTier 页签：排障时先看它，而不必在几千行业务日志里翻。
   _LogScope _scope = _LogScope.zeroTier;
 
@@ -55,6 +60,14 @@ class _LogsViewState extends ConsumerState<LogsView> {
         }
       }
     });
+    unawaited(_refreshDelivery());
+  }
+
+  /// 重新读一次交付记录（上次成没成、什么时候）。
+  Future<void> _refreshDelivery() async {
+    final record = await LogDeliveryManager.lastRecord();
+    if (!mounted) return;
+    setState(() => _lastDelivery = record);
   }
 
   void _onSearch(String value) {
@@ -103,7 +116,15 @@ class _LogsViewState extends ConsumerState<LogsView> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(appLocalizations.deleteAllLogs),
-        content: Text(appLocalizations.deleteAllLogsConfirm),
+        // 评审 P1（2026-12-12）：只说“不可恢复”不够，必须列清是哪四类。
+        content: const Text(
+          '将删除：\n'
+          '· 滚动日志（zt-events.log 及 .1 历史档）\n'
+          '· 12 小时分卷（logs/live）\n'
+          '· 日归档（logs/archive）\n'
+          '· 导出包（logs/export）\n\n'
+          '不可恢复。导出游标一并清零；删除后仍会继续记录新日志。',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -159,6 +180,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
     final segs = await collectDaySegments(
       Directory('$home/logs/live'),
       dayUtc,
+      offsetMin: DateTime.now().timeZoneOffset.inMinutes,
     );
     if (segs.isEmpty) return null;
     final info = globalState.packageInfo;
@@ -210,6 +232,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
     final days = await availableArchiveDays(
       Directory('$home/logs/live'),
       archiveDir: Directory('$home/logs/archive'),
+      offsetMin: DateTime.now().timeZoneOffset.inMinutes,
     );
     if (!mounted) return;
     if (days.isEmpty) {
@@ -252,13 +275,38 @@ class _LogsViewState extends ConsumerState<LogsView> {
         if (mounted) context.showNotifier(appLocalizations.archiveNoDays);
         return;
       }
-      await DAVClient(dav).uploadLog(file.path, _remoteArchiveName(picked));
+      final remote = _remoteArchiveName(picked);
+      final size = await file.length();
+      await DAVClient(dav).uploadLog(file.path, remote);
+      await LogDeliveryManager.record(
+        LogDeliveryRecord(
+          kind: 'archive-upload',
+          file: remote,
+          size: size,
+          at: DateTime.now(),
+          ok: true,
+        ),
+      );
+      unawaited(_refreshDelivery());
       closeDialog();
       if (!mounted) return;
-      context.showNotifier(appLocalizations.uploadSuccess);
+      context.showNotifier(
+        '${appLocalizations.uploadSuccess}：$remote（${_fmtSize(size)}）',
+      );
       // 归档成功**不**调用 resetLogs / _retainRecentMemoryLogs：
       // 那是「手动上传」的语义，归档不能删除 live 证据。
     } catch (e) {
+      await LogDeliveryManager.record(
+        LogDeliveryRecord(
+          kind: 'archive-upload',
+          file: _remoteArchiveName(picked),
+          size: 0,
+          at: DateTime.now(),
+          ok: false,
+          error: '$e',
+        ),
+      );
+      unawaited(_refreshDelivery());
       closeDialog();
       if (!mounted) return;
       final isNetwork = e is TimeoutException || e is SocketException;
@@ -379,9 +427,13 @@ class _LogsViewState extends ConsumerState<LogsView> {
   Future<void> _handleExport() async {
     final appLocalizations = context.appLocalizations;
     _ExportArtifact? artifact;
+    String? savedName;
+    var savedSize = 0;
     final res = await globalState.safeRun<bool>(() async {
       final built = await _buildExportFile();
       artifact = built;
+      savedName = built.file.uri.pathSegments.last;
+      savedSize = await built.file.length();
       final bytes = await built.file.readAsBytes();
       return await picker.saveFile('${utils.logFile}.gz', bytes) != null;
     }, title: appLocalizations.exportLogs);
@@ -389,11 +441,66 @@ class _LogsViewState extends ConsumerState<LogsView> {
     // 真正交付成功（保存框返回了路径）才推进游标：取消/失败一律不动，
     // 下次导出还会带同一段 —— 宁可重复交付，不能漏行。
     await _commitExportCursor(artifact);
+    await LogDeliveryManager.record(
+      LogDeliveryRecord(
+        kind: 'save',
+        file: savedName ?? '',
+        size: savedSize,
+        at: DateTime.now(),
+        ok: true,
+      ),
+    );
+    unawaited(_refreshDelivery());
     if (!mounted) return;
     // 2026-12-03：成功后不再弹需要点「确定」的模态框（系统保存框已确认过一次），
-    // 改用底部状态条，自动消失。
-    context.showNotifier(appLocalizations.exportSuccess);
+    // 改用底部状态条，自动消失。2026-12-12：条上带文件名与大小 —— 用户要能找到它。
+    context.showNotifier(
+      '${appLocalizations.exportSuccess}：$savedName（${_fmtSize(savedSize)}）',
+    );
     // 提示之后才清空本机日志，下一次导出只含新增内容（#79）。
+    unawaited(coreController.resetLogs());
+    _retainRecentMemoryLogs();
+  }
+
+  /// 分享导出包 —— 普通用户唯一可行的交付路径（不需要 WebDAV）。
+  ///
+  /// 成功判据是**原生真的拉起了分享面板**；对方是否收到拿不到回执，
+  /// 所以记录里只写「已交给系统分享」，不写“对方已收到”。
+  Future<void> _handleShare() async {
+    final client = app;
+    if (client == null) return;
+    _ExportArtifact? artifact;
+    String? name;
+    var size = 0;
+    final res = await globalState.safeRun<bool>(() async {
+      final built = await _buildExportFile();
+      artifact = built;
+      name = built.file.uri.pathSegments.last;
+      size = await built.file.length();
+      final ok = await client.shareFile(
+        path: built.file.path,
+        mime: 'application/gzip',
+      );
+      await LogDeliveryManager.record(
+        LogDeliveryRecord(
+          kind: 'share',
+          file: name ?? '',
+          size: size,
+          at: DateTime.now(),
+          ok: ok,
+          error: ok ? null : '分享面板未拉起',
+        ),
+      );
+      if (!ok) {
+        throw StateError('share sheet not started');
+      }
+      return true;
+    }, title: '分享日志');
+    unawaited(_refreshDelivery());
+    if (res != true) return;
+    await _commitExportCursor(artifact);
+    if (!mounted) return;
+    context.showNotifier('已交给系统分享：$name（${_fmtSize(size)}）');
     unawaited(coreController.resetLogs());
     _retainRecentMemoryLogs();
   }
@@ -419,16 +526,43 @@ class _LogsViewState extends ConsumerState<LogsView> {
 
     try {
       final artifact = await _buildExportFile();
-      await DAVClient(dav).uploadLog(artifact.file.path, _remoteLogName());
+      final remote = _remoteLogName();
+      final size = await artifact.file.length();
+      await DAVClient(dav).uploadLog(artifact.file.path, remote);
       await _commitExportCursor(artifact);
+      await LogDeliveryManager.record(
+        LogDeliveryRecord(
+          kind: 'upload',
+          file: remote,
+          size: size,
+          at: DateTime.now(),
+          ok: true,
+        ),
+      );
+      unawaited(_refreshDelivery());
       closeDialog();
       if (!mounted) return;
-      context.showNotifier(appLocalizations.uploadSuccess);
+      context.showNotifier(
+        '${appLocalizations.uploadSuccess}：$remote（${_fmtSize(size)}）',
+      );
       // 先提示上传成功，再清空本机日志（#79）：提示与清空分开，避免清理失败时
       // 用户看到「已清空」却不知道对端到底有没有收到。
       unawaited(coreController.resetLogs());
       _retainRecentMemoryLogs();
     } catch (e) {
+      // 失败也入库：日志页据此显示「上次上传失败 + 重试」，
+      // 不再只弹一次提示就没了（评审 P1，2026-12-12）。
+      await LogDeliveryManager.record(
+        LogDeliveryRecord(
+          kind: 'upload',
+          file: _remoteLogName(),
+          size: 0,
+          at: DateTime.now(),
+          ok: false,
+          error: '$e',
+        ),
+      );
+      unawaited(_refreshDelivery());
       closeDialog();
       if (!mounted) return;
       final isNetwork = e is TimeoutException || e is SocketException;
@@ -671,9 +805,74 @@ class _LogsViewState extends ConsumerState<LogsView> {
     );
   }
 
+  /// 交付状态条（2026-12-12）：上次成没成、什么时候；失败且是上传类时给重试。
+  ///
+  /// 为何不弹框：交付失败往往是“当时没网”，用户回到页面才关心；
+  /// 一次性弹框看不到历史，也没法重试。
+  Widget _buildDeliveryBar(BuildContext context) {
+    final record = _lastDelivery;
+    if (record == null) return const SizedBox.shrink();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final time =
+        '${record.at.year.toString().padLeft(4, '0')}-${two(record.at.month)}-'
+        '${two(record.at.day)} ${two(record.at.hour)}:${two(record.at.minute)}';
+    final canRetry = !record.ok && record.kind.contains('upload');
+    final text = record.ok
+        ? '上次交付：${record.file}（${_fmtSize(record.size)}）· $time'
+        : '上次${_kindLabel(record.kind)}失败（$time）'
+              '${record.error == null ? '' : '：${record.error}'}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+      child: Row(
+        children: [
+          Icon(
+            record.ok ? Icons.check_circle_outline : Icons.error_outline,
+            size: 16,
+            color: record.ok ? null : Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.bodySmall?.copyWith(
+                color: record.ok ? null : Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
+          if (canRetry)
+            TextButton(onPressed: _retryDelivery, child: const Text('重试')),
+        ],
+      ),
+    );
+  }
+
+  String _kindLabel(String kind) => switch (kind) {
+    'share' => '分享',
+    'save' => '导出',
+    'archive-upload' => '日包上传',
+    'auto-upload' => '自动上传',
+    _ => '上传',
+  };
+
+  void _retryDelivery() {
+    final record = _lastDelivery;
+    if (record == null) return;
+    if (record.kind == 'archive-upload') {
+      unawaited(_handleArchiveToWebDav());
+      return;
+    }
+    unawaited(_handleExportToWebDav());
+  }
+
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
+    // 没配 WebDAV 就不现云按钮（评审 P0-3）：点了只说“请先绑定”是死路。
+    final dav = ref.watch(davSettingProvider);
+    final davReady =
+        dav != null && dav.uri.trim().isNotEmpty && dav.user.trim().isNotEmpty;
     return CommonScaffold(
       onKeywordsUpdate: _onKeywordsUpdate,
       searchState: AppBarSearchState(onSearch: _onSearch),
@@ -693,13 +892,15 @@ class _LogsViewState extends ConsumerState<LogsView> {
                 child: const Icon(Icons.delete_forever_outlined),
               ),
               const SizedBox(height: 12),
-              FloatingActionButton.small(
-                heroTag: 'archive_logs',
-                tooltip: appLocalizations.archiveLogs,
-                onPressed: _handleArchiveToWebDav,
-                child: const Icon(Icons.archive_outlined),
-              ),
-              const SizedBox(height: 12),
+              if (davReady) ...[
+                FloatingActionButton.small(
+                  heroTag: 'archive_logs',
+                  tooltip: appLocalizations.archiveLogs,
+                  onPressed: _handleArchiveToWebDav,
+                  child: const Icon(Icons.archive_outlined),
+                ),
+                const SizedBox(height: 12),
+              ],
               FloatingActionButton.small(
                 heroTag: 'export_logs',
                 tooltip: appLocalizations.exportLogs,
@@ -707,13 +908,25 @@ class _LogsViewState extends ConsumerState<LogsView> {
                 child: const Icon(Icons.save_as_outlined),
               ),
               const SizedBox(height: 12),
-              FloatingActionButton.small(
-                heroTag: 'upload_logs',
-                tooltip: appLocalizations.uploadLogs,
-                onPressed: _handleExportToWebDav,
-                child: const Icon(Icons.cloud_upload_outlined),
-              ),
-              const SizedBox(height: 12),
+              // 分享：普通用户唯一不需要配 WebDAV 的交付路径。
+              if (app != null) ...[
+                FloatingActionButton.small(
+                  heroTag: 'share_logs',
+                  tooltip: '分享',
+                  onPressed: _handleShare,
+                  child: const Icon(Icons.share_outlined),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (davReady) ...[
+                FloatingActionButton.small(
+                  heroTag: 'upload_logs',
+                  tooltip: appLocalizations.uploadLogs,
+                  onPressed: _handleExportToWebDav,
+                  child: const Icon(Icons.cloud_upload_outlined),
+                ),
+                const SizedBox(height: 12),
+              ],
               FadeRotationScaleBox(
                 child: FloatingActionButton(
                   key: ValueKey(autoScrollToEnd),
@@ -734,6 +947,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       body: Column(
         children: [
           _buildScopeBar(context),
+          _buildDeliveryBar(context),
           Expanded(
             child: _scope == _LogScope.zeroTier
                 ? ValueListenableBuilder<LogsState>(
@@ -779,6 +993,14 @@ class _ExportArtifact {
   final File file;
   final List<DeliveredSegment> segments;
   final ExportCursor baseCursor;
+}
+
+/// 文件大小的人读格式（MB，>100 取整）。
+String _fmtSize(int bytes) {
+  if (bytes <= 0) return '0 MB';
+  final mib = bytes / (1 << 20);
+  if (mib >= 100) return '${mib.round()} MB';
+  return '${mib.toStringAsFixed(1)} MB';
 }
 
 /// 导出头里的时区标注：`+08:00 (480 min)`。

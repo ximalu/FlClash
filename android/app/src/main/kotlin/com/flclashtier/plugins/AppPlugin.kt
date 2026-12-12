@@ -70,6 +70,14 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 result.success(true)
             }
 
+            // 日志交付（2026-12-12）：把导出包交给系统分享面板。
+            // 必须走 FileProvider（content://），不能传 file://，否则 Android 7+ 直接抛异常。
+            "shareFile" -> {
+                val path = call.argument<String>("path")
+                val mime = call.argument<String>("mime") ?: "application/octet-stream"
+                result.success(if (path.isNullOrEmpty()) false else shareFile(path, mime))
+            }
+
             "updateExcludeFromRecents" -> {
                 val value = call.argument<Boolean>("value")
                 updateExcludeFromRecents(value)
@@ -149,6 +157,37 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             else -> {
                 result.notImplemented()
             }
+        }
+    }
+
+    /**
+     * 用系统分享面板交付 App 私有目录下的文件（日志导出包）。
+     *
+     * 必须走 FileProvider：`file://` 在 Android 7+ 会抛 FileUriExposedException，
+     * 而且没有 grantUriPermission 的话接收方也读不到。
+     */
+    private fun shareFile(path: String, mime: String): Boolean {
+        val file = java.io.File(path)
+        if (!file.isFile) return false
+        val context = activity ?: GlobalState.application
+        return try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileProvider",
+                file,
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(intent, null).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 
