@@ -273,6 +273,11 @@ class CoreController {
     return Future.value(_interface.setLogTimezone(offsetMin));
   }
 
+  /// 采集档位（brief/detail）：下次打开日志管线生效。
+  Future<String> setLogVerbosity(String level) {
+    return Future.value(_interface.setLogVerbosity(level));
+  }
+
   void resetTraffic() {
     _interface.resetTraffic();
   }

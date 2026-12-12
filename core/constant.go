@@ -142,6 +142,8 @@ const (
 	// 日志容量预算（设置页 9 档）与库占用快照。
 	setLogBudgetMethod CoreMethod = "setLogBudget"
 	logStatsMethod     CoreMethod = "logStats"
+	// setLogVerbosity：采集档位（brief/detail），下次打开日志管线生效。
+	setLogVerbosityMethod CoreMethod = "setLogVerbosity"
 
 	// setZeroTierConfig 是 zerotier.json 的唯一写入点（A1/A2）：
 	// 局部更新 network-id / enabled，保留另一个字段。

@@ -45,6 +45,7 @@ enum CoreMethod {
   setLogTimezone,
   setLogBudget,
   logStats,
+  setLogVerbosity,
   setZeroTierConfig,
 }
 

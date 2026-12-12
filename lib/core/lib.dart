@@ -71,9 +71,11 @@ class CoreLib extends CoreHandlerInterface {
 
   /// 把持久化的日志预算与设备时区推给 Go。只读 SharedPreferences，不改其它状态。
   Future<void> _pushLogSettings() async {
-    final mib = await Preferences().getLogBudgetMiB();
-    await setLogBudget(mib << 20);
+    final prefs = Preferences();
+    await setLogBudget((await prefs.getLogBudgetMiB()) << 20);
     await setLogTimezone(DateTime.now().timeZoneOffset.inMinutes);
+    // 档位决定“记什么”，必须在管线打开前到位；否则首批日志仍是上一档。
+    await setLogVerbosity(await prefs.getLogVerbosity());
   }
 
   @override

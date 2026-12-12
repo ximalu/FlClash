@@ -55,7 +55,7 @@ func archiveDaysAt(home, appVersion, platform string, now time.Time) ArchiveRepo
 		Platform:    platform,
 		PackageName: "com.flclashtier",
 		LogFormat:   3,
-		Verbosity:   "brief",
+		Verbosity:   LogVerbosity(),
 	}
 	got, err := logarchive.CatchUpReportOf(layout, now, h, logarchive.DefaultMaxBackfill)
 	for _, r := range got.Built {

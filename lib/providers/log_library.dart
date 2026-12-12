@@ -52,6 +52,28 @@ class LogLibraryState {
     this.error,
   });
 
+  /// 从 Go 的 `logStats` 快照构造状态（键与 `LogStatsReport` 一致）。
+  /// 抽成工厂而不是内联：设置页与验收测试必须用同一套映射，
+  /// 否则“测试通过但页面数字不对”这类差异永远发现不了。
+  factory LogLibraryState.fromStats(
+    Map<String, dynamic> data, {
+    required int budgetMiB,
+  }) {
+    int asInt(Object? v) => v is int ? v : (v is num ? v.toInt() : 0);
+    final oldest = (data['oldestDay'] as String?)?.trim();
+    final newest = (data['newestDay'] as String?)?.trim();
+    return LogLibraryState(
+      budgetMiB: budgetMiB,
+      limitBytes: asInt(data['limitBytes']),
+      liveBytes: asInt(data['liveBytes']),
+      archiveBytes: asInt(data['archiveBytes']),
+      archives: asInt(data['archives']),
+      oldestDay: (oldest == null || oldest.isEmpty) ? null : oldest,
+      newestDay: (newest == null || newest.isEmpty) ? null : newest,
+      exceeded: data['exceeded'] == true,
+    );
+  }
+
   int get usedBytes => liveBytes + archiveBytes;
 
   /// 覆盖区间：`12-08 至 12-12（5 天）`；没有日包时返回 null。
@@ -117,17 +139,11 @@ class LogLibrary extends Notifier<LogLibraryState> {
         state = state.clone(loading: false, error: 'core 未连接');
         return;
       }
-      state = state.clone(
-        loading: false,
-        limitBytes: _int(data['limitBytes']),
-        liveBytes: _int(data['liveBytes']),
-        archiveBytes: _int(data['archiveBytes']),
-        archives: _int(data['archives']),
-        oldestDay: (data['oldestDay'] as String?)?.trim(),
-        newestDay: (data['newestDay'] as String?)?.trim(),
-        exceeded: data['exceeded'] == true,
-        error: null,
+      final next = LogLibraryState.fromStats(
+        data,
+        budgetMiB: state.budgetMiB,
       );
+      state = next.clone(loading: false, error: null);
     } catch (e) {
       if (ref.mounted) {
         state = state.clone(loading: false, error: '$e');
@@ -154,7 +170,6 @@ class LogLibrary extends Notifier<LogLibraryState> {
     await refresh();
   }
 
-  static int _int(Object? v) => v is int ? v : (v is num ? v.toInt() : 0);
 }
 
 final logLibraryProvider = NotifierProvider<LogLibrary, LogLibraryState>(
@@ -192,10 +207,48 @@ final logAutoUploadProvider = NotifierProvider<LogAutoUpload, bool>(
 /// CoreLib.start() 已经会推一次；这个函数给 main() 兜底用 —— 首帧之前
 /// core 可能还没连上，但那次失败不影响，VPN 启动时还会再推。
 Future<void> pushLogSettingsToCore() async {
-  final mib = await Preferences().getLogBudgetMiB();
+  final prefs = Preferences();
+  final mib = await prefs.getLogBudgetMiB();
   final offsetMin = DateTime.now().timeZoneOffset.inMinutes;
+  final verbosity = await prefs.getLogVerbosity();
   try {
     await coreController.setLogBudget(mib << 20);
     await coreController.setLogTimezone(offsetMin);
+    await coreController.setLogVerbosity(verbosity);
   } catch (_) {}
 }
+
+/// 采集档位（brief/detail，规格 D-40）。
+///
+/// 这是唯一会改变“记什么”的设置：brief 只有 1 s 聚合，detail 额外落逐条
+/// sendto 失败（每条端点 + errno，≈40 条/s 上限）。Go 只在管线打开时读，
+/// 所以开关文案必须写明“下次连接 VPN 生效”——否则用户会以为立刻变了。
+class LogVerbosity extends Notifier<String> {
+  @override
+  String build() {
+    unawaited(_load());
+    return 'brief';
+  }
+
+  Future<void> _load() async {
+    final value = await Preferences().getLogVerbosity();
+    if (ref.mounted) state = value;
+  }
+
+  bool get isDetail => state == 'detail';
+
+  Future<void> setLevel(String level) async {
+    final next = level == 'detail' ? 'detail' : 'brief';
+    state = next;
+    await Preferences().setLogVerbosity(next);
+    try {
+      await coreController.setLogVerbosity(next);
+    } catch (_) {
+      // core 未连接：已落盘，下次 CoreLib.start() 会重新推。
+    }
+  }
+}
+
+final logVerbosityProvider = NotifierProvider<LogVerbosity, String>(
+  LogVerbosity.new,
+);

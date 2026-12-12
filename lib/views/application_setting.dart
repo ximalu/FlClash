@@ -364,6 +364,31 @@ class LogAutoUploadItem extends ConsumerWidget {
   }
 }
 
+/// 详细日志开关（规格 D-40，2026-12-12）。
+///
+/// 两档必须有可观测差异，否则就是假开关：brief 只有 1 s 聚合；detail 额外
+/// 落逐条 sendto 失败（端点 + errno，≈40 条/s 上限）。Go 只在打开管线时读 →
+/// 文案写明“下次连接 VPN 生效”。
+class LogVerbosityItem extends ConsumerWidget {
+  const LogVerbosityItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final level = ref.watch(logVerbosityProvider);
+    return ListItem.toggle(
+      title: const Text('详细日志'),
+      subtitle: const Text(
+        '默认关闭。开启后额外记录每一条发送失败（端点 + errno），用于回答“为什么失败”；'
+        '占用会更大。下次连接 VPN 生效。',
+      ),
+      value: level == 'detail',
+      onChanged: (value) => ref
+          .read(logVerbosityProvider.notifier)
+          .setLevel(value ? 'detail' : 'brief'),
+    );
+  }
+}
+
 class CrashlyticsItem extends ConsumerWidget {
   const CrashlyticsItem({super.key});
 
@@ -496,6 +521,7 @@ class ApplicationSettingView extends StatelessWidget {
       const ZeroTierLogItem(),
       if (system.isAndroid) const LogLibraryItem(),
       if (system.isAndroid) const LogAutoUploadItem(),
+      if (system.isAndroid) const LogVerbosityItem(),
       const CloseConnectionsItem(),
       const UsageItem(),
       if (system.isAndroid) const CrashlyticsItem(),

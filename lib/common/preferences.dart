@@ -58,6 +58,23 @@ class Preferences {
     await preferences?.setInt('logBudgetMiB', mib);
   }
 
+  /// 采集档位：brief / detail。默认 brief。
+  /// 这是唯一会改变“记什么”的设置（容量只改删什么）；Go 只在管线打开时读。
+  Future<String> getLogVerbosity() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getString('logVerbosity') == 'detail'
+        ? 'detail'
+        : 'brief';
+  }
+
+  Future<void> setLogVerbosity(String level) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setString(
+      'logVerbosity',
+      level == 'detail' ? 'detail' : 'brief',
+    );
+  }
+
   /// 导出游标（已交付位置，JSON 串）。编码/解码在 `log_cursor.dart`。
   /// 只在交付成功（保存成功 / 上传回读通过）后写入；删除全部日志时一并清掉。
   Future<String?> getLogExportCursor() async {

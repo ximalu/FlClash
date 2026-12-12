@@ -117,6 +117,9 @@ mixin CoreInterface {
   /// 只影响分卷/日包的「日」边界；行首时间始终是 UTC。
   FutureOr<bool> setLogTimezone(int offsetMin);
 
+  /// 采集档位（brief/detail）：下次打开日志管线生效，返回 Go 侧生效值。
+  FutureOr<String> setLogVerbosity(String level);
+
   /// 组网偏好（A1/A2）：只改 `zerotier.json` 里给出的字段。
   /// 关掉组网不清 network-id；改 ID 也不改「已停用」。下次启动 VPN 生效。
   FutureOr<bool> setZeroTierConfig({String? networkId, bool? enabled});
@@ -499,6 +502,16 @@ abstract class CoreHandlerInterface with CoreInterface {
       timeout: const Duration(seconds: 5),
     );
     return data ?? false;
+  }
+
+  @override
+  Future<String> setLogVerbosity(String level) async {
+    final data = await _invokeMethod<String>(
+      method: CoreMethod.setLogVerbosity,
+      arguments: {'level': level},
+      timeout: const Duration(seconds: 5),
+    );
+    return data ?? '';
   }
 
   @override

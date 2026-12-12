@@ -37,6 +37,10 @@ import (
 )
 
 const (
+	// detailPerPoll 是 detail 档每轮（200 ms）最多落的逐条失败行数。
+	// 8/轮 ≈ 40 条/s 上限：足够解释“为什么失败”，不会把容量吃掉。
+	detailPerPoll = 8
+
 	ztLogPollInterval = 200 * time.Millisecond
 	ztLogCloseTimeout = 5 * time.Second
 	cSendErrSlots     = int(C.FLCLASHTIER_ZT_SENDERR_SLOTS)
@@ -133,7 +137,7 @@ func ztLogOpen() {
 		},
 		RunID:        uint16(ztLogRuns.Add(1) & 0xffff),
 		BootID:       bootIDShort(),
-		Verbosity:    "brief",
+		Verbosity:    LogVerbosity(),
 		Gens:         currentGens,
 		CloseTimeout: ztLogCloseTimeout,
 	})
@@ -146,7 +150,7 @@ func ztLogOpen() {
 	ztLogPipe, ztLogStop = p, stop
 	ztLogMu.Unlock()
 
-	p.Critical(logpipe.Events, "ZT", "run start run=%d verbosity=brief format=2 tz=UTC", uint64(ztLogRuns.Load()))
+	p.Critical(logpipe.Events, "ZT", "run start run=%d verbosity=%s format=2 tz=UTC", uint64(ztLogRuns.Load()), p.Stats().Verbosity)
 	go ztLogLoop(p, stop)
 }
 
@@ -247,6 +251,10 @@ type logPoller struct {
 	lastOK      uint64
 	lastFrames  uint64
 	initialized bool
+
+	// detail 档的逐条计数（每轮重置）：只给“为什么失败”，不给“失败多少”。
+	detailEmitted int
+	detailOmitted int
 }
 
 func (lp *logPoller) step() {
@@ -257,6 +265,18 @@ func (lp *logPoller) step() {
 		lp.agg.Add(f)
 		lp.pipe.Deep("SENDERR", "seq=%d fd=%d errno=%d dst=%s:%d fam=%d",
 			f.Seq, f.FD, f.Errno, f.Addr, f.Port, f.Family)
+		// detail 档：逐条失败事实落 zt-diag（端点 + errno + 序号）。
+		// 每轮上限 detailPerPoll 条，超出计 omitted —— 有界、不静默。
+		if LogDetailEnabled() {
+			if lp.detailEmitted < detailPerPoll {
+				lp.pipe.Event(logpipe.Diag, "ZT-SENDER",
+					"seq=%d fd=%d errno=%d dst=%s:%d fam=%d",
+					f.Seq, f.FD, f.Errno, f.Addr, f.Port, f.Family)
+				lp.detailEmitted++
+			} else {
+				lp.detailOmitted++
+			}
+		}
 	}
 	// D1：环里被覆盖丢掉的条数也要进窗口（不能静默）。
 	if lp.missed > lp.missedForD1 {
@@ -273,6 +293,11 @@ func (lp *logPoller) step() {
 		lp.pipe.Critical(logpipe.Events, "ZT-LOG", "senderr ring overflow dropped=%d", lp.missed-lp.missedSeen)
 		lp.missedSeen = lp.missed
 	}
+	if LogDetailEnabled() && lp.detailOmitted > 0 {
+		lp.pipe.Event(logpipe.Diag, "ZT-SENDER",
+			"detail-omitted count=%d cap=%d/poll", lp.detailOmitted, detailPerPoll)
+	}
+	lp.detailEmitted, lp.detailOmitted = 0, 0
 
 	ok, frames := lp.counters()
 	if !lp.initialized {

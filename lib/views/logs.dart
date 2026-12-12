@@ -184,6 +184,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
     );
     if (segs.isEmpty) return null;
     final info = globalState.packageInfo;
+    final verbosity = await Preferences().getLogVerbosity();
     final b = StringBuffer()
       ..writeln('===== FlClashTier log export =====')
       ..writeln('appVersion: ${info.fullVersion}')
@@ -196,7 +197,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       ..writeln('tzOffset: ${_tzOffsetLabel()}')
       ..writeln('archiveDate: $day')
       ..writeln('logFormatVersion: 3')
-      ..writeln('logVerbosity: brief')
+      ..writeln('logVerbosity: $verbosity')
       ..writeln('liveCount: ${segs.length}');
     for (final seg in segs) {
       final (first, last) = seg.range;
@@ -374,6 +375,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       auxLogs,
       delivered,
       cursor,
+      await Preferences().getLogVerbosity(),
     );
     logString += await encodeLogsTask(filteredLogs);
     for (final aux in auxLogs) {
@@ -630,6 +632,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
     List<_AuxLog> auxLogs,
     List<DeliveredSegment> live,
     ExportCursor cursor,
+    String verbosity,
   ) {
     final info = globalState.packageInfo;
     final buffer = StringBuffer()
@@ -658,7 +661,8 @@ class _LogsViewState extends ConsumerState<LogsView> {
     // 新分卷（logs/live/*）：0.9.45 起的结构化事实来源。与旧滚动文件并存 ——
     // 旧文件是尚未迁移的原始明细，分卷是事实 + incident 段；两边都要带上。
     buffer.writeln('logFormatVersion: 3');
-    buffer.writeln('logVerbosity: brief');
+    // 档位：导出的正文必须与这行一致（评审 P0-1 的反例是开关开而仍写 brief）。
+    buffer.writeln('logVerbosity: $verbosity');
     // 游标：这份包从「上次成功交付之后」开始；没有游标时就是最近 12 h。
     // 研究侧靠 exportSince + cursorFrom 判断相邻两份包是否衔接，不必猜。
     buffer.writeln('exportSince: ${cursor.isEmpty ? 'last-12h' : 'cursor'}');

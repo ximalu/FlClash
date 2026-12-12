@@ -129,16 +129,13 @@ class LogDeliveryManager {
     final uploaded = await Preferences().getLogAutoUploadDay();
     String label(DateTime d) =>
         '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
-    DateTime? target;
-    for (final day in days) {
-      final l = label(day);
-      if (l == todayLabel) continue; // 今天还没结束，不传
-      if (l == uploaded) break; // 已经传到这一天，更旧的不必再传
-      target = day;
-      break;
-    }
+    final target = selectAutoUploadDay(
+      days: days.map(label).toList(growable: false),
+      todayLabel: todayLabel,
+      uploadedLabel: uploaded,
+    );
     if (target == null) return;
-    final dayLabel = label(target);
+    final dayLabel = target;
     final file = File('$home/logs/archive/$dayLabel.log.gz');
     if (!await file.exists() || await file.length() == 0) return;
     final size = await file.length();
@@ -171,4 +168,23 @@ class LogDeliveryManager {
       );
     }
   }
+}
+
+/// 自动上传选日（纯逻辑，可测）。
+///
+/// 规则：只看**已完成**的日（不是今天）、且不早于/等于已上传日；
+/// [days] 为降序日标签（`YYYY-MM-DD`）。返回 null 表示今天没有要传的。
+String? selectAutoUploadDay({
+  required List<String> days,
+  required String todayLabel,
+  String? uploadedLabel,
+}) {
+  for (final day in days) {
+    if (day == todayLabel) continue; // 今天还没结束，不传
+    if (uploadedLabel != null && day.compareTo(uploadedLabel) <= 0) {
+      return null; // 已传到这一天，更旧的不必再传
+    }
+    return day;
+  }
+  return null;
 }
