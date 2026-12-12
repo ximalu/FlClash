@@ -21,6 +21,7 @@ export 'link.dart';
 export 'live_segments.dart';
 export 'log_archiver.dart';
 export 'log_cursor.dart';
+export 'log_export.dart';
 export 'lock.dart';
 export 'log_retention.dart';
 export 'measure.dart';

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
@@ -163,63 +162,22 @@ class _LogsViewState extends ConsumerState<LogsView> {
 
   /// 日归档：按 archiveDate 导出**完整一天**的分卷。
   ///
-  /// 与手动上传刻意分开：时间范围不同（整天 vs 最近 12h）、exportTrigger 不同
-  /// （archive vs manual），而且归档**不删 live、不动内存缓冲** —— 归档成功不代表
-  /// 实时证据可以清理。
+  /// 构建逻辑已抽到 `common/log_export.dart:buildArchive`（可测）。
+  /// 与手动上传刻意分开：范围是整天、exportTrigger=archive，且**不删 live、
+  /// 不动内存缓冲、不推进游标** —— 归档成功不代表实时证据可以清理。
   Future<File?> _buildArchiveFile(DateTime dayUtc) async {
-    final home = await appPath.homeDirPath;
-    String two(int v) => v.toString().padLeft(2, '0');
-    final day =
-        '${dayUtc.year.toString().padLeft(4, '0')}-${two(dayUtc.month)}-${two(dayUtc.day)}';
-    // 已经有日包就直接用它：它就是完整日包，不必再从 live 重压一遍
-    // （而且 live 被清掉后也只剩它）。
-    final existing = File('$home/logs/archive/$day.log.gz');
-    if (await existing.exists() && await existing.length() > 0) {
-      return existing;
-    }
-    final segs = await collectDaySegments(
-      Directory('$home/logs/live'),
-      dayUtc,
-      offsetMin: DateTime.now().timeZoneOffset.inMinutes,
-    );
-    if (segs.isEmpty) return null;
     final info = globalState.packageInfo;
-    final verbosity = await Preferences().getLogVerbosity();
-    final b = StringBuffer()
-      ..writeln('===== FlClashTier log export =====')
-      ..writeln('appVersion: ${info.fullVersion}')
-      ..writeln('packageName: ${info.packageName}')
-      ..writeln('exportedAt: ${DateTime.now().showFull}')
-      ..writeln('scope: archive')
-      ..writeln(
-        'platform: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
-      )
-      ..writeln('tzOffset: ${_tzOffsetLabel()}')
-      ..writeln('archiveDate: $day')
-      ..writeln('logFormatVersion: 3')
-      ..writeln('logVerbosity: $verbosity')
-      ..writeln('liveCount: ${segs.length}');
-    for (final seg in segs) {
-      final (first, last) = seg.range;
-      b.writeln('live: ${seg.name} bytes=${seg.bytes} first=$first last=$last');
-    }
-    b.writeln('exportTrigger: archive');
-    b.writeln('===== end of header =====');
-    for (final seg in segs) {
-      b.write('\n\n===== live: ${seg.name} =====\n${seg.text}');
-    }
-
-    final exportDir = Directory('$home/logs/export');
-    await exportDir.create(recursive: true);
-    final plain = File('${exportDir.path}/.FlClashTier-archive-$day.log');
-    await plain.safeWriteAsString(b.toString());
-    final gz = File('${exportDir.path}/FlClashTier-archive-$day.log.gz');
-    if (await gz.exists()) {
-      await gz.safeDelete();
-    }
-    await plain.openRead().transform(gzip.encoder).pipe(gz.openWrite());
-    await plain.safeDelete();
-    return gz;
+    return buildArchive(
+      homeDir: await appPath.homeDirPath,
+      localDay: dayUtc,
+      offsetMin: DateTime.now().timeZoneOffset.inMinutes,
+      verbosity: await Preferences().getLogVerbosity(),
+      appVersion: info.fullVersion,
+      packageName: info.packageName,
+      platform:
+          '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+      exportedAt: DateTime.now(),
+    );
   }
 
   Future<void> _handleArchiveToWebDav() async {
@@ -327,39 +285,14 @@ class _LogsViewState extends ConsumerState<LogsView> {
     return '$appName-archive-${dayUtc.year}-${two(dayUtc.month)}-${two(dayUtc.day)}.log.gz';
   }
 
-  /// 导出内容（明文）+ 压缩产物（.gz）。保存与上传两个入口共用，避免两套打包逻辑。
-  ///
-  /// 返回包里带上了本次实际交付的分卷与基线游标：交付成功后才推进游标，
-  /// 失败什么都不动（[`_commitExportCursor`]）。
-  Future<_ExportArtifact> _buildExportFile() async {
-    final filteredLogs = _currentLogs;
-    final scopeName = _scope == _LogScope.zeroTier ? 'zeroTier' : 'other';
-    final cursor = ExportCursor.decode(
-      await Preferences().getLogExportCursor(),
-    );
-    // 0.9.37：先把 aux 文件读成结构化条目，文件头才能给出每个文件的
-    // bytes / first / last —— 「这份导出里每个来源到底覆盖到哪一刻」必须
-    // 一眼可见，否则切窗又得靠猜（四天历史混进一份导出就是这么发生的）。
-    // 以下都是 <home>/logs/ 下的落盘文件：内存缓冲会滚动丢弃，这些文件保存
-    // 更长的历史。**每个文件都连 .1 历史档一起导出** —— 只有当前文件时，
-    // 滚动一次前半段就永久拿不到了（2026-11-27 实测：diag 段只覆盖 28–34 分钟）。
-    // 新分卷（logs/live/*）：最近 12 小时的实时证据。窗口用 UTC 计算 —— 文件名里
-    // 的日期/半卷就是 UTC（Android 上 Go 的 Local 就是 UTC），两边必须同一基准。
-    final toUtc = DateTime.now().toUtc();
-    final fromUtc = toUtc.subtract(const Duration(hours: 12));
+  /// 默认导出：构建逻辑在 `common/log_export.dart:buildExport`（可测），
+  /// 这里只负责把“当前上下文”翻译成请求，并把结果（含基线游标）交给 UI 层。
+  Future<ExportResult> _buildExportFile() async {
+    final now = DateTime.now();
+    final info = globalState.packageInfo;
     final home = await appPath.homeDirPath;
-    // 读两遍：上传的一瞬可能正好跨过 12:00，新半卷在「列目录之后、读取之前」出现。
-    final liveSegments = await collectLiveSegments(
-      Directory('$home/logs/live'),
-      fromUtc: fromUtc,
-      toUtc: toUtc,
-      offsetMin: DateTime.now().timeZoneOffset.inMinutes,
-    );
-    // 游标裁剪：默认导出只带「自上次成功交付以来」的新行；没有游标
-    // （首次导出 / 刚清空过库）就是最近 12 h 全量。按天导出不走这条路径，
-    // 所以重取历史永远不会把游标推回去。
-    final delivered = trimDelivered(liveSegments, cursor);
-    final auxLogs = <_AuxLog>[];
+    final toUtc = now.toUtc();
+    final aux = <ExportAux>[];
     for (final entry in const [
       ('zt-events.log', 'ZT events log'),
       ('zt-events.log.1', 'ZT events log (prev)'),
@@ -367,64 +300,27 @@ class _LogsViewState extends ConsumerState<LogsView> {
     ]) {
       final text = await _readAuxText(entry.$1);
       if (text != null) {
-        auxLogs.add(_AuxLog(entry.$1, entry.$2, text));
+        aux.add(ExportAux(entry.$1, entry.$2, text));
       }
     }
-    var logString = _buildExportHeader(
-      filteredLogs,
-      scopeName,
-      auxLogs,
-      delivered,
-      cursor,
-      await Preferences().getLogVerbosity(),
+    return buildExport(
+      ExportRequest(
+        homeDir: home,
+        scopeName: _scope == _LogScope.zeroTier ? 'zeroTier' : 'other',
+        bufferLogs: _currentLogs,
+        aux: aux,
+        fromUtc: toUtc.subtract(const Duration(hours: 12)),
+        toUtc: toUtc,
+        offsetMin: now.timeZoneOffset.inMinutes,
+        verbosity: await Preferences().getLogVerbosity(),
+        appVersion: info.fullVersion,
+        packageName: info.packageName,
+        platform:
+            '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+        exportedAt: now,
+        cursor: ExportCursor.decode(await Preferences().getLogExportCursor()),
+      ),
     );
-    logString += await encodeLogsTask(filteredLogs);
-    for (final aux in auxLogs) {
-      logString += '\n\n===== ${aux.title} =====\n${aux.text}';
-    }
-    for (final seg in delivered) {
-      logString += '\n\n===== live: ${seg.segment.name} =====\n${seg.segment.text}';
-    }
-    // 导出的完整包写在 App 私有 logs/export/（持久目录，不是 tmp）：
-    // 即使保存到本地或上传 WebDAV 失败，这份文件仍留在手机上，可以再导一次；
-    // 也正因为它在，「清空滚动日志」不会让数据消失（#79）。
-    final exportDir = Directory('$home/logs/export');
-    await exportDir.create(recursive: true);
-    final now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    final stamp =
-        '${now.year}${two(now.month)}${two(now.day)}'
-        '_${two(now.hour)}${two(now.minute)}${two(now.second)}';
-    final plain = File('${exportDir.path}/.FlClashTier_$stamp.log');
-    await plain.safeWriteAsString(logString);
-    // 2026-12-03：导出即压缩。日志是纯文本，实测 18.9 MB → 1.2 MB（≈16:1），
-    // 上传时这是整条链路最慢的一步。流式压缩，不把 19 MB 整个读进内存。
-    final gzFile = File('${exportDir.path}/FlClashTier_$stamp.log.gz');
-    if (await gzFile.exists()) {
-      await gzFile.safeDelete();
-    }
-    await plain.openRead().transform(gzip.encoder).pipe(gzFile.openWrite());
-    await plain.safeDelete();
-    await _pruneExportDir(exportDir);
-    return _ExportArtifact(
-      file: gzFile,
-      segments: delivered,
-      baseCursor: cursor,
-    );
-  }
-
-  /// 导出包只留最近 10 份（约 10–15 MB），更旧的自动删除。
-  Future<void> _pruneExportDir(Directory dir) async {
-    try {
-      final gzs = (await dir.list().toList())
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.log.gz'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-      while (gzs.length > 10) {
-        await gzs.removeAt(0).safeDelete();
-      }
-    } catch (_) {}
   }
 
   Future<void> _handleExport() async {
@@ -620,77 +516,6 @@ class _LogsViewState extends ConsumerState<LogsView> {
         ),
       ),
     );
-  }
-
-  /// 导出日志的文件头（2026-11-27 用户提出：日志必须自带版本）。
-  ///
-  /// 以前每份日志都要靠 patchLevel、某几条新增日志去反推「这是哪个版本」，
-  /// 装错版本时会直接影响所有结论。这里把版本号、导出时间、页签、内存缓冲覆盖
-  /// 范围写在最前面 —— 第一眼就知道「这份日志属于哪个 APK、哪一段、哪个来源」。
-  String _buildExportHeader(
-    List<Log> logs,
-    String scopeName,
-    List<_AuxLog> auxLogs,
-    List<DeliveredSegment> live,
-    ExportCursor cursor,
-    String verbosity,
-  ) {
-    final info = globalState.packageInfo;
-    final buffer = StringBuffer()
-      ..writeln('===== FlClashTier log export =====')
-      ..writeln('appVersion: ${info.fullVersion}')
-      ..writeln('packageName: ${info.packageName}')
-      ..writeln('exportedAt: ${DateTime.now().showFull}')
-      ..writeln('scope: $scopeName')
-      ..writeln(
-        'platform: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
-      )
-      // 行首时间始终是 UTC；这行记的是“日界/日包按哪个时区切”。
-      ..writeln('tzOffset: ${_tzOffsetLabel()}')
-      ..writeln('bufferEntries: ${logs.length}');
-    if (logs.isNotEmpty) {
-      buffer
-        ..writeln('bufferFirst: ${logs.first.dateTime}')
-        ..writeln('bufferLast: ${logs.last.dateTime}');
-    }
-    // 每个 aux 文件一行：bytes / lines / first / last。文件不存在就不写行，
-    // 但体现在 auxCount 上 —— 「没有这个文件」与「文件是空的」不许混为一谈。
-    buffer.writeln('auxCount: ${auxLogs.length}');
-    for (final aux in auxLogs) {
-      buffer.writeln(aux.summaryLine());
-    }
-    // 新分卷（logs/live/*）：0.9.45 起的结构化事实来源。与旧滚动文件并存 ——
-    // 旧文件是尚未迁移的原始明细，分卷是事实 + incident 段；两边都要带上。
-    buffer.writeln('logFormatVersion: 3');
-    // 档位：导出的正文必须与这行一致（评审 P0-1 的反例是开关开而仍写 brief）。
-    buffer.writeln('logVerbosity: $verbosity');
-    // 游标：这份包从「上次成功交付之后」开始；没有游标时就是最近 12 h。
-    // 研究侧靠 exportSince + cursorFrom 判断相邻两份包是否衔接，不必猜。
-    buffer.writeln('exportSince: ${cursor.isEmpty ? 'last-12h' : 'cursor'}');
-    for (final e in cursor.streams.entries) {
-      buffer.writeln(
-        'cursorFrom: ${e.key} ${e.value.seg} line=${e.value.line}',
-      );
-    }
-    final unverified = live
-        .where((d) => d.segment.unverified)
-        .map((d) => d.segment.name)
-        .toList(growable: false);
-    if (unverified.isNotEmpty) {
-      // 与 Go 日包同名字段：研究侧一眼区分“确实覆盖”与“无法判定”。
-      buffer.writeln('unverifiedSegments: ${unverified.join(',')}');
-    }
-    buffer.writeln('liveCount: ${live.length}');
-    for (final d in live) {
-      final seg = d.segment;
-      final (first, last) = seg.range;
-      buffer.writeln(
-        'live: ${seg.name} bytes=${seg.bytes} first=$first last=$last '
-        'fromLine=${d.startLine}',
-      );
-    }
-    buffer.writeln('===== end of header =====');
-    return buffer.toString();
   }
 
   /// 读一个 aux 文件；不存在或读失败返回 null（与「存在但为空」区分）。
@@ -994,76 +819,13 @@ class _LogsViewState extends ConsumerState<LogsView> {
   }
 }
 
-/// 一次默认导出的产物：文件 + 本次实际交付的分卷 + 基线游标。
-/// 游标要等「保存成功 / 上传回读通过」才推进，所以三者必须一起传出去。
-class _ExportArtifact {
-  const _ExportArtifact({
-    required this.file,
-    required this.segments,
-    required this.baseCursor,
-  });
+typedef _ExportArtifact = ExportResult;
 
-  final File file;
-  final List<DeliveredSegment> segments;
-  final ExportCursor baseCursor;
-}
-
-/// 文件大小的人读格式（MB，>100 取整）。
 String _fmtSize(int bytes) {
   if (bytes <= 0) return '0 MB';
   final mib = bytes / (1 << 20);
   if (mib >= 100) return '${mib.round()} MB';
   return '${mib.toStringAsFixed(1)} MB';
-}
-
-/// 导出头里的时区标注：`+08:00 (480 min)`。
-/// 日界/日包按它切，行首时间仍是 UTC（两者不许混为一谈）。
-String _tzOffsetLabel() {
-  final minutes = DateTime.now().timeZoneOffset.inMinutes;
-  final abs = minutes.abs();
-  final sign = minutes < 0 ? '-' : '+';
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '$sign${two(abs ~/ 60)}:${two(abs % 60)} ($minutes min)';
-}
-
-/// 一个被导出的 aux 文件：名字、区块标题、正文，以及由正文扫描出的覆盖范围。
-/// 头部的 `bytes / lines / first / last` 全部来自这里，取不到就写 `-`，不编造。
-class _AuxLog {
-  _AuxLog(this.name, this.title, this.text);
-
-  final String name;
-  final String title;
-  final String text;
-
-  late final (String, String) _range = _scanRange();
-
-  String summaryLine() =>
-      'aux: $name bytes=${utf8.encode(text).length} '
-      'lines=${const LineSplitter().convert(text).length} '
-      'first=${_range.$1} last=${_range.$2}';
-
-  /// 首/末条时间戳：zt-events / datapath 行首是 `YYYY-MM-DD HH:MM:SSZ`，
-  /// app-diag 是 JSON 里的 `"t":"..."`。
-  (String, String) _scanRange() {
-    String? first;
-    String? last;
-    for (final line in const LineSplitter().convert(text)) {
-      final ts = _timestampOf(line);
-      if (ts == null) continue;
-      first ??= ts;
-      last = ts;
-    }
-    return (first ?? '-', last ?? '-');
-  }
-
-  String? _timestampOf(String line) {
-    final linePrefix = RegExp(
-      r'^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)',
-    ).firstMatch(line);
-    if (linePrefix != null) return linePrefix.group(1);
-    final jsonTs = RegExp(r'"t"\s*:\s*"([^"]+)"').firstMatch(line);
-    return jsonTs?.group(1);
-  }
 }
 
 class LogItem extends StatelessWidget {
