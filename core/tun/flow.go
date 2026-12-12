@@ -188,6 +188,7 @@ func (f *flowRouter) tickLoop() {
 		case now := <-t.C:
 			f.adapter.Cleanup(now)
 			f.logDataPathStats(now)
+			f.logPeerDigest(now)
 		}
 	}
 }
@@ -322,4 +323,31 @@ func (f *flowRouter) shutdown() {
 var (
 	lastStatsAt   time.Time
 	lastStatsVals [25]uint64
+
+	// peerDigestGate 管 D2 对端摘要的节奏（10 s 心跳 + 结构变化触发）。
+	// 与 datapath 的沉默策略独立：计数冻结时它照样输出。
+	peerDigestGate zerotier.PeerDigestGate
 )
+
+// peerDigestReason 是 D2 记录写进 zt-diag 时的 reason（与其它 DiagSnapshot 的原因同属
+// 一个过滤维度，事后可以只挑这一种记录看）。
+const peerDigestReason = "peer-digest"
+
+// logPeerDigest 写 D2 对端摘要：zt-datapath 一行给人看，zt-diag 一条 JSON 给脚本读。
+//
+// 为什么两处：datapath 行尾的 peerRx 段只在计数变化时出现（换网后计数恰好全冻结），
+// 而 diag 的完整快照 60 s 才一次 —— 十秒粒度的「对端还在不在说话」两边都漏。
+// 这里用同一份快照同时产出两种形态，不重复读 C 侧。
+func (f *flowRouter) logPeerDigest(now time.Time) {
+	if f.eng == nil {
+		return
+	}
+	d := f.eng.PeerDigestNow()
+	if !peerDigestGate.Should(now, d.Signature()) {
+		return
+	}
+	logDataPathf("[ZT] peers n=%d %s", len(d.Peers), d.Text())
+	if b, err := d.JSON(now, peerDigestReason); err == nil {
+		zerotier.EmitDiag(b)
+	}
+}

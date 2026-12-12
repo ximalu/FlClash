@@ -70,6 +70,7 @@
 | `ZT-DIAG` | 诊断快照 | 正文是 JSON（§6） |
 | `ZT-ARCH` | 归档结果 | `built= missing= evicted=` |
 | `ZT-LOG` | 日志自身异常 | `senderr ring overflow dropped=` |
+| `ZT` | 对端摘要（D2，10 s 心跳；换网窗内随 datapath 1 s） | `peers n=… <ztaddr>(paths=…,pref=…,rx=…s,prefAddr=…,prefRx=…s,prefTx=…s)`；见 §6.1 |
 | `SYS` | 系统状态（Android 广播/轮询） | 见 §4.1 |
 
 ### 4.1 `[SYS]` 系统状态事件
@@ -132,13 +133,36 @@
 Go 侧 `[ZT-DIAG]` 正文键：`t` `reason` `status` `sendErrno` `goroutines` `sock` `metrics`
 （`restarting` `framesTx` `framesRx` 在非 nil 引擎时存在）。
 
+### 6.1 D2 对端摘要（`d=2`，10 s）
+
+`reason=peer-digest` 的记录只回答两件事：对端的包还在不在进来、preferred 的物理路径指向谁。
+
+```json
+{"t":"2026-12-12T02:03:04.567Z","reason":"peer-digest","d":2,"known":true,
+ "peers":[{"addr":"a5cd13296e","paths":2,"pref":1,"rxS":200,
+           "prefPath":{"addr":"113.101.1.2","port":9993,"fam":4,"rxS":200,"txS":3},
+           "pathsOmitted":1}]}
+```
+
+| 键 | 含义 | 不能当成 |
+|---|---|---|
+| `rxS` | 距该 peer 最后一个入向包多少秒（-1 = 从未收到） | 业务是否通（看 datapath 的 `dnat`） |
+| `prefPath` | core 标为 preferred 的那条路径：端点 + 它自己的收发年龄 | direct 证据（中继场景下地址是中继的） |
+| `prefPathMissing` | core 说有 preferred、但路径明细里没有标记 | 「没有 preferred 路径」 |
+| `pathsOmitted` | core 报告的路径数减去本记录导出的条数（当前只导出 preferred） | 路径总数 |
+
+节奏：10 s 硬心跳；结构变化（端点/路径数/preferred 数变）≥1 s 后立即追加一行。
+判读：`rxS` 持续上升 = 没有入向包（H2 方向）；`rxS` 在动而 `dnat` 不涨 = 收到了但不回/不回（H3 方向）。
+
+
 ---
 
 ## 7. 行预算与截断
 
 | 流 | 行上限 | 超出行为 |
 |---|---|---|
-| `zt-events` / `zt-datapath` | 240 B | 截断 + `trunc=1` |
+| `zt-events` | 240 B | 截断 + `trunc=1` |
+| `zt-datapath` | 2048 B | 截断 + `trunc=1`（25 个计数 + phys + peerRx 一行约 600–800 B） |
 | `zt-diag` / `app-diag` | 4096 B | 截断 + `trunc=1` |
 
 截断后**不再有第二次机会**：需要完整载荷的事件应改用 JSON 流，而不是塞进事件行。

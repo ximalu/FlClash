@@ -11,7 +11,7 @@
 | 流名 | 生产者 | 内容 |
 |---|---|---|
 | `zt-events` | Go 管线 | ZT 生命周期、socket/node 代次、incident、换网场次、系统状态 `[SYS]` |
-| `zt-datapath` | Go 管线 | 1 s（换网窗）/ 10 s 数据面计数快照 |
+| `zt-datapath` | Go 管线 | 1 s（换网窗）/ 10 s 数据面计数快照；10 s 对端摘要 `[ZT] peers`（D2） |
 | `zt-diag` | Go 管线 | 诊断 JSON 快照（引擎/计数器/socket 状态） |
 | `app-diag` | Kotlin 适配器 | Android 系统状态与 App 生命周期快照 |
 
@@ -87,13 +87,14 @@
 
 **数据源就绪度（2026-12-12 核查）**：
 
-- D2：**已在快照里**。`status.peers[].paths` 由 wrapper 的 `pathDetail` 填充（`wrapper.cpp:675-689` →
-  `status.go:161`），随每条 `[ZT-DIAG]` 一起落盘；缺的不是数据，是**节奏**（现 60 s 一次）。
+- D2：**已实现**。数据原本就在`status.peers[].paths`（`wrapper.cpp:675-689` → `status.go:161`），
+  缺的是节奏；现由 `BuildPeerDigest` 产出 10 s 紧凑记录（zt-diag `d=2`，每 peer 只导 1 条
+  preferred 路径 + `pathsOmitted`），并在 zt-datapath 写一行同源的 `[ZT] peers …` 文本。
 - D3：**已在快照里**。`metrics` 段由 `coreMetricValues()` 写入 18 个 verb + `nodeGen/socketGen`
   （`diag.go:186-203`），有单测；同样缺节奏。
 - 节奏取舍（待定）：把整份 JSON 提到 10 s 会让体积 ×6（约 50–100 MB/天），不可接受。
-  可选方案：完整 JSON 维持 60 s，另在 datapath 摘要里加一行「逐 path 压缩摘要」（每 peer 最多 3 条 +
-  `pathsOmitted`），10 s 一次、约 200 B。**未实现，需在容量模型里一起算。**
+  取舍：完整 JSON 维持 60 s；D2 另发紧凑记录（zt-diag `d=2` + datapath 一行文本），10 s 一次，
+  实测 150–400 B/记录（随 LEAF 数线性）。体积已计入容量预算（约 3–7 MB/天）。
 - D6：Kotlin `PhysicalNetworkTracker` 已有候选网络与能力表，缺的是导出；
 - D7：已由 `[SYS]` 覆盖；
 - D1：只有失败环（32 槽），缺逐次 1/s 采样与端点表；

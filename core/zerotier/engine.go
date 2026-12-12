@@ -1029,30 +1029,18 @@ func (e *Engine) logPeerPaths(stage string) {
 //
 // 只读：一次 C 侧快照，不触发任何探测、重试或路径变更。
 func (e *Engine) PeerRxDigest() string {
+	return e.PeerDigestNow().Text()
+}
+
+// PeerDigestNow 拉一次对端快照并转成 D2 摘要（只读，一次 C 快照）。
+//
+// 与 PeerRxDigest 同源：都走 BuildPeerDigest，保证 datapath 行尾的 peerRx 段
+// 与 10 s 一行的 D2 记录永远说同一件事，不会出现两套口径。
+func (e *Engine) PeerDigestNow() PeerDigest {
 	if e == nil {
-		return "unknown"
+		return PeerDigest{}
 	}
-	snap := e.PeerSnapshot()
-	if !snap.Known {
-		return "unknown"
-	}
-	now := time.Now().UnixMilli()
-	parts := make([]string, 0, len(snap.Peers))
-	for _, p := range snap.Peers {
-		if p.Role != "LEAF" {
-			continue
-		}
-		age := int64(-1)
-		if p.LastReceiveAtMs > 0 {
-			age = (now - p.LastReceiveAtMs) / 1000
-		}
-		parts = append(parts, fmt.Sprintf("%s(paths=%d,pref=%d,rx=%ds)",
-			p.Address, p.PathCount, p.PreferredPaths, age))
-	}
-	if len(parts) == 0 {
-		return "noleaf"
-	}
-	return strings.Join(parts, ",")
+	return BuildPeerDigest(e.PeerSnapshot(), time.Now().UnixMilli())
 }
 
 // Ready reports whether at least one usable ZT managed route exists.
