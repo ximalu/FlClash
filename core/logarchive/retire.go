@@ -146,3 +146,64 @@ func PruneLive(l Layout, now time.Time) ([]string, error) {
 	}
 	return removed, nil
 }
+
+// Usage 统计库占用：live 原始段 + archive 压缩日包。
+//
+// 两个数分开返回：压缩只改变 archive 的形态，不影响 live；只报总数会让
+// 「压缩有没有生效」不可验证。
+func Usage(l Layout) (live, archive int64, err error) {
+	l = l.normalized()
+	days, err := ScanLiveDays(l)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, d := range days {
+		for _, p := range d.Paths {
+			if st, e := os.Stat(p); e == nil && st.Mode().IsRegular() {
+				live += st.Size()
+			}
+		}
+	}
+	as, err := ScanArchives(l)
+	if err != nil {
+		return live, 0, err
+	}
+	for _, a := range as {
+		archive += a.Bytes
+	}
+	return live, archive, nil
+}
+
+// PruneToBudget 只按容量淘汰：从最旧整天开始删，直到占用 <= budget×90%。
+//
+// 与 Prune 的区别（契约 v1）：**时间不再触发删除**，只用于告警；容量是唯一
+// 会真正删数据的原因。预算 <= 0 时不做任何事（未配置 = 不淘汰）。
+func PruneToBudget(l Layout, budget int64) ([]Eviction, error) {
+	if budget <= 0 {
+		return nil, nil
+	}
+	l = l.normalized()
+	archives, err := ScanArchives(l)
+	if err != nil {
+		return nil, err
+	}
+	live, total, err := Usage(l)
+	if err != nil {
+		return nil, err
+	}
+	total += live
+	target := budget * 9 / 10
+	var out []Eviction
+	// ScanArchives 按日期升序：从最旧开始删。
+	for _, a := range archives {
+		if total <= target {
+			break
+		}
+		if err := os.Remove(a.Path); err != nil {
+			continue
+		}
+		total -= a.Bytes
+		out = append(out, Eviction{Day: a.Day, Reason: "size"})
+	}
+	return out, nil
+}
