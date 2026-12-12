@@ -87,8 +87,13 @@
 
 **数据源就绪度（2026-12-12 核查）**：
 
-- D2：`flclashtier_zt_path` 结构 + `PathStatus` 已存在，缺的是把 JSON 写进快照；
-- D3：`flclashtier_zt_metrics` getter 已存在且有测试（18 个 verb），缺的是写进快照；
+- D2：**已在快照里**。`status.peers[].paths` 由 wrapper 的 `pathDetail` 填充（`wrapper.cpp:675-689` →
+  `status.go:161`），随每条 `[ZT-DIAG]` 一起落盘；缺的不是数据，是**节奏**（现 60 s 一次）。
+- D3：**已在快照里**。`metrics` 段由 `coreMetricValues()` 写入 18 个 verb + `nodeGen/socketGen`
+  （`diag.go:186-203`），有单测；同样缺节奏。
+- 节奏取舍（待定）：把整份 JSON 提到 10 s 会让体积 ×6（约 50–100 MB/天），不可接受。
+  可选方案：完整 JSON 维持 60 s，另在 datapath 摘要里加一行「逐 path 压缩摘要」（每 peer 最多 3 条 +
+  `pathsOmitted`），10 s 一次、约 200 B。**未实现，需在容量模型里一起算。**
 - D6：Kotlin `PhysicalNetworkTracker` 已有候选网络与能力表，缺的是导出；
 - D7：已由 `[SYS]` 覆盖；
 - D1：只有失败环（32 槽），缺逐次 1/s 采样与端点表；
