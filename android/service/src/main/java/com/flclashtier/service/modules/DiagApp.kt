@@ -8,6 +8,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import com.flclashtier.core.Core
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -108,15 +109,37 @@ internal object DiagApp {
     }
 
     private fun append(app: Context, line: String) {
-        val dir = File(app.filesDir, "logs")
-        if (!dir.exists()) dir.mkdirs()
-        val file = File(dir, "app-diag.log")
-        if (file.exists() && file.length() > MAX_BYTES) {
-            val old = File(dir, "app-diag.log.1")
-            if (old.exists()) old.delete()
-            file.renameTo(old)
+        // 统一归档：交给 Go 决定落哪（管线开 → zt-diag 流；未开 → 备用文件）。
+        // Kotlin 不再自己维护 app-diag.log 的轮转。
+        val sent = runCatching {
+            val json = "{\"method\":\"appDiag\",\"arguments\":{\"line\":${jsonString(line)}}}"
+            Core.invokeMethod(json) {}
+            true
+        }.getOrDefault(false)
+        if (!sent) {
+            // 通道本身不可用（极少见）：保留原始一行，不做轮转。
+            runCatching {
+                val dir = File(app.filesDir, "logs")
+                if (!dir.exists()) dir.mkdirs()
+                File(dir, "app-diag.log").appendText(line + "\n")
+            }
         }
-        file.appendText(line + "\n")
+    }
+
+    private fun jsonString(s: String): String {
+        val sb = StringBuilder(s.length + 16)
+        sb.append('"')
+        for (c in s) {
+            when (c) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                else -> sb.append(c)
+            }
+        }
+        sb.append('"')
+        return sb.toString()
     }
 
     private fun build(app: Context, tag: String, note: String?): String {

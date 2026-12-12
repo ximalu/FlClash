@@ -184,6 +184,9 @@ func EmitDatapath(msg string) bool {
 	return p.Event(logpipe.Datapath, "ZT", "%s", msg)
 }
 
+// AppDiagStream 暴露 app-diag 流名给适配器（避免在 appdiag.go 里再引一次 logpipe）。
+func AppDiagStream() logpipe.Stream { return logpipe.AppDiag }
+
 // EmitEvent 把一条事件写进 zt-events 流（供仍在旧路径上的调用点迁移过来）。
 // 管线未打开时返回 false，调用方自行决定是否保留旧路径。
 func EmitEvent(tag, format string, args ...any) bool {
