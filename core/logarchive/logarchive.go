@@ -103,39 +103,19 @@ func ArchivePath(l Layout, day time.Time) string {
 	return filepath.Join(l.ArchiveDir, StartOfDay(day, l.loc()).Format("2006-01-02")+".log.gz")
 }
 
-// Segment 是进入日包的一段数据。
-//
-// 默认是 live 分卷（Legacy=false，整文件收录）；Legacy=true 时表示
-// logs/ 下旧格式滚动文件的当日切片，只收录 [From, To) 区间内的行。
+// Segment 是一个已存在的 live 分卷。
 type Segment struct {
 	Stream string
 	Path   string
 	Bytes  int64
-
-	Legacy bool
-	From   time.Time
-	To     time.Time
 }
 
-// DaySegments 返回某天进入日包的段（按 Streams 顺序）。
-//
-// 每条流优先用 live 分卷；当该流当天**没有任何 live 数据**时，回退到旧格式
-// 滚动文件（zt-datapath.log / zt-diag.log / app-diag.log）的当日切片。
-//
-// 为什么要回退：新管线只有 zt-events 接了写入端，另外三条流仍写在旧文件里。
-// 没有回退时，日包只剩事件流（实测 15–68 KB），无法回答换网生命周期问题。
-//
-// 为什么按流回退而不是全部拼接：接线完成后该流会有 live 数据，回退自动失效，
-// 不需要额外的开关；同时也避免新旧两份同一数据同时进包造成重复。
-//
-// 旧 zt-events.log 不参与回退：live 已覆盖事件流，加进去只会重复。
+// DaySegments 返回某天存在的所有 live 分卷（按 Streams 顺序、再按 0/1 次序）。
 func DaySegments(l Layout, day time.Time) ([]Segment, error) {
 	l = l.normalized()
 	base := StartOfDay(day, l.loc())
-	dayEnd := base.AddDate(0, 0, 1)
 	var out []Segment
 	for _, stream := range l.Streams {
-		var live []Segment
 		for h := 0; h < 2; h++ {
 			t := base.Add(time.Duration(h) * 12 * time.Hour)
 			p := LivePath(l, stream, t)
@@ -149,17 +129,8 @@ func DaySegments(l Layout, day time.Time) ([]Segment, error) {
 			if !st.Mode().IsRegular() || st.Size() == 0 {
 				continue
 			}
-			live = append(live, Segment{Stream: stream, Path: p, Bytes: st.Size()})
+			out = append(out, Segment{Stream: stream, Path: p, Bytes: st.Size()})
 		}
-		if len(live) > 0 {
-			out = append(out, live...)
-			continue
-		}
-		legacy, err := legacySegments(l, stream, base, dayEnd)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, legacy...)
 	}
 	return out, nil
 }
