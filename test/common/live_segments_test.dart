@@ -107,6 +107,50 @@ void main() {
       );
     });
 
+    test('时间非单调（时钟回拨）：覆盖区间取 min..max', () {
+      final s = LiveSegment.parseName(
+        'zt-events-20261208-1.log',
+        text:
+            '2026-12-08 12:00:00Z [ZT] a\n'
+            '2026-12-08 09:00:00Z [ZT] b\n'
+            '2026-12-08 11:00:00Z [ZT] c\n',
+      )!;
+      final covered = s.coveredUtc!;
+      expect(covered.$1, DateTime.utc(2026, 12, 8, 9));
+      expect(covered.$2, DateTime.utc(2026, 12, 8, 12));
+      // 用 first/last 会得出 12:00..11:00 的错误区间；10:10 的窗口就会漏。
+      expect(
+        intersects(
+          s,
+          DateTime.utc(2026, 12, 8, 10, 10),
+          DateTime.utc(2026, 12, 8, 10, 20),
+        ),
+        isTrue,
+      );
+    });
+
+    test('非空但无可信时间戳 → 保守纳入并标记 unverified', () {
+      final broken = LiveSegment.parseName(
+        'zt-diag-20261208-1.log',
+        text: 'garbage without timestamp\n',
+      )!;
+      expect(broken.coveredUtc, isNull);
+      expect(broken.unverified, isTrue);
+      final to = DateTime.utc(2026, 12, 9, 0);
+      expect(
+        intersects(broken, to.subtract(const Duration(hours: 12)), to),
+        isTrue,
+        reason: '宁可多带，不静默漏证据',
+      );
+      // 空文件才是真的没内容
+      final empty = LiveSegment.parseName('zt-diag-20261208-0.log')!;
+      expect(empty.unverified, isFalse);
+      expect(
+        intersects(empty, to.subtract(const Duration(hours: 12)), to),
+        isFalse,
+      );
+    });
+
     test('窗口内只取真正相交的那一卷', () {
       // 分段覆盖 = 首行到末行（单行卷只覆盖那一瞬），所以让 a 真的跨到 02:00 之后。
       final a = seg(

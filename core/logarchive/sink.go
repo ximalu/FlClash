@@ -45,6 +45,12 @@ type FileSink struct {
 	last  string
 	qmin  uint64
 	qmax  uint64
+
+	// 会话级统计（[SEG] 一行 = 一次写入会话）。
+	// runID=管线 RunID；offset=打开时已有字节；sbytes=本会话写入字节。
+	runID  uint16
+	offset int64
+	sbytes int64
 }
 
 // NewFileSink 创建一个分卷写端；构造函数不建文件（首行写入时才创建）。
@@ -58,10 +64,16 @@ func NewFileSink(l Layout, stream string) *FileSink {
 // 「行首写着 12-08、文件名却是 20261209」这种最难发现的分歧（2026-12-09 被
 // logpipe 的端到端用例当场揭穿）。调用方应把同一个时钟同时给行前缀与命名。
 func NewFileSinkAt(l Layout, stream string, now func() time.Time) *FileSink {
+	return NewFileSinkAtRun(l, stream, now, 0)
+}
+
+// NewFileSinkAtRun 同上，并记录管线 RunID（写进 [SEG] 的 run=）。
+// 非管线构造（测试/工具）传 0。
+func NewFileSinkAtRun(l Layout, stream string, now func() time.Time, runID uint16) *FileSink {
 	if l.MaxBytes <= 0 {
 		l.MaxBytes = DefaultMaxBytes
 	}
-	s := &FileSink{layout: l.normalized(), stream: stream, maxBytes: SegmentMaxBytes, now: time.Now}
+	s := &FileSink{layout: l.normalized(), stream: stream, maxBytes: SegmentMaxBytes, now: time.Now, runID: runID}
 	if now != nil {
 		s.now = now
 	}
@@ -84,12 +96,14 @@ func (s *FileSink) WriteLine(line []byte) error {
 		return err
 	}
 	s.size += int64(len(line))
+	s.sbytes += int64(len(line))
 	if line[len(line)-1] != '\n' {
 		if _, err := s.f.Write([]byte{'\n'}); err != nil {
 			s.writeErrs++
 			return err
 		}
 		s.size++
+		s.sbytes++
 	}
 	s.noteLineLocked(line)
 	return nil
@@ -133,13 +147,14 @@ func (s *FileSink) writeFooterLocked(reason string) {
 	if s.f == nil || s.lines == 0 {
 		return
 	}
-	line := fmt.Sprintf("[SEG] stream=%s file=%s lines=%d bytes=%d first=%s last=%s q=%d..%d closed=%s\n",
-		s.stream, filepath.Base(s.curPath), s.lines, s.size,
-		s.first, s.last, s.qmin, s.qmax, reason)
+	line := fmt.Sprintf("[SEG] stream=%s file=%s run=%d offset=%d sbytes=%d bytes=%d lines=%d first=%s last=%s q=%d..%d closed=%s\n",
+		s.stream, filepath.Base(s.curPath), s.runID, s.offset, s.sbytes, s.size,
+		s.lines, s.first, s.last, s.qmin, s.qmax, reason)
 	if _, err := s.f.WriteString(line); err != nil {
 		s.writeErrs++
 	}
 	s.lines, s.first, s.last, s.qmin, s.qmax = 0, "", "", 0, 0
+	s.sbytes = 0
 }
 
 // ensureLocked 保证当前有一个正确的文件句柄（首次写入或跨 12:00 时换卷）。
@@ -171,6 +186,9 @@ func (s *FileSink) ensureLocked() error {
 	if st, err := f.Stat(); err == nil {
 		s.size = st.Size()
 	}
+	s.offset = s.size // 打开已有文件：会话字节区间从这里开始
+	s.sbytes = 0
+	s.lines, s.first, s.last, s.qmin, s.qmax = 0, "", "", 0, 0
 	s.rollovers++
 	return nil
 }

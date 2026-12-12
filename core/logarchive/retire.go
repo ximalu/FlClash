@@ -13,50 +13,6 @@ type Eviction struct {
 	Reason string // "days" | "size"
 }
 
-// Prune 按「保留天数 + 总容量」双闸门淘汰日包，返回被删记录。
-// 淘汰顺序：先按天数（超过 KeepDays），再从最旧开始按容量削到 MaxBytes 以下。
-func Prune(l Layout, now time.Time) ([]Eviction, error) {
-	l = l.normalized()
-	archives, err := ScanArchives(l)
-	if err != nil {
-		return nil, err
-	}
-
-	keep := l.keepDays()
-	cutoff := StartOfDay(now, l.loc()).AddDate(0, 0, -(keep - 1))
-
-	var out []Eviction
-	var kept []ArchiveInfo
-	for _, a := range archives {
-		d, perr := time.ParseInLocation("2006-01-02", a.Day, l.loc())
-		if perr != nil {
-			continue // 不认识的文件不动它
-		}
-		if d.Before(cutoff) {
-			if err := os.Remove(a.Path); err != nil {
-				continue
-			}
-			out = append(out, Eviction{Day: a.Day, Reason: "days"})
-			continue
-		}
-		kept = append(kept, a)
-	}
-
-	var total int64
-	for _, a := range kept {
-		total += a.Bytes
-	}
-	max := l.maxBytes()
-	for i := 0; i < len(kept) && total > max; i++ {
-		if err := os.Remove(kept[i].Path); err != nil {
-			continue
-		}
-		total -= kept[i].Bytes
-		out = append(out, Eviction{Day: kept[i].Day, Reason: "size"})
-	}
-	return out, nil
-}
-
 // LiveDay 是某一天的 live 分卷集合（用于淘汰）。
 type LiveDay struct {
 	Day   time.Time

@@ -47,7 +47,7 @@ func CatchUpReportOf(l Layout, now time.Time, h Header, maxBackfill int) (CatchU
 		if st, e := os.Stat(ArchivePath(l, day)); e == nil && st.Size() > 0 {
 			continue
 		}
-		segs, e := DaySegments(l, day)
+		segs, _, e := DaySegmentsInWindow(l, day, day.AddDate(0, 0, 1))
 		if e != nil {
 			return rep, e
 		}
@@ -96,7 +96,7 @@ func Missing(l Layout, now time.Time) ([]string, error) {
 		if st, err := os.Stat(ArchivePath(l, day)); err == nil && st.Size() > 0 {
 			continue
 		}
-		segs, err := DaySegments(l, day)
+		segs, _, err := DaySegmentsInWindow(l, day, day.AddDate(0, 0, 1))
 		if err != nil {
 			return nil, err
 		}

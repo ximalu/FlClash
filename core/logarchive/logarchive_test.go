@@ -150,8 +150,10 @@ func TestBuildDayRecoversFromStaleTmp(t *testing.T) {
 	}
 }
 
-func TestPruneKeepsDays(t *testing.T) {
+// 契约 v1 §5.3：时间不再触发删除。旧日包在预算充足时必须原封不动。
+func TestNoTimeBasedDeletion(t *testing.T) {
 	l := newLayout(t)
+	l.MaxBytes = 1 << 20 // 预算远大于占用
 	if err := os.MkdirAll(l.ArchiveDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -161,22 +163,22 @@ func TestPruneKeepsDays(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ev, err := Prune(l, day(2026, 12, 10, 12))
+	ev, err := PruneToBudget(l, l.MaxBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ev) != 3 {
-		t.Fatalf("evictions = %+v, want 3", ev)
+	if len(ev) != 0 {
+		t.Fatalf("evictions = %+v, want none (time must not delete)", ev)
 	}
 	archives, _ := ScanArchives(l)
-	if len(archives) != 7 || archives[0].Day != "2026-12-04" {
-		t.Fatalf("kept = %+v", archives)
+	if len(archives) != 10 {
+		t.Fatalf("kept %d archives, want 10", len(archives))
 	}
 }
 
-func TestPruneBySize(t *testing.T) {
+// 容量闸门：削到 budget×90% 以下，从最旧开始，reason 必须是 size。
+func TestPruneToBudgetBySize(t *testing.T) {
 	l := newLayout(t)
-	l.MaxBytes = 450
 	if err := os.MkdirAll(l.ArchiveDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -186,12 +188,12 @@ func TestPruneBySize(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ev, err := Prune(l, day(2026, 12, 5, 12))
+	ev, err := PruneToBudget(l, 450)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(ev) != 3 {
-		t.Fatalf("evictions = %+v, want 3 by size", ev)
+		t.Fatalf("evictions = %+v, want 3", ev)
 	}
 	for _, e := range ev {
 		if e.Reason != "size" {

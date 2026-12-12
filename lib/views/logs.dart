@@ -672,6 +672,14 @@ class _LogsViewState extends ConsumerState<LogsView> {
         'cursorFrom: ${e.key} ${e.value.seg} line=${e.value.line}',
       );
     }
+    final unverified = live
+        .where((d) => d.segment.unverified)
+        .map((d) => d.segment.name)
+        .toList(growable: false);
+    if (unverified.isNotEmpty) {
+      // 与 Go 日包同名字段：研究侧一眼区分“确实覆盖”与“无法判定”。
+      buffer.writeln('unverifiedSegments: ${unverified.join(',')}');
+    }
     buffer.writeln('liveCount: ${live.length}');
     for (final d in live) {
       final seg = d.segment;

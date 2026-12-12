@@ -27,6 +27,8 @@ type segmentStat struct {
 	lines int64
 	first string
 	last  string
+	min   string // 全部可信时间戳的字典序最小者（字符串定宽 ISO，可直接比）
+	max   string
 }
 
 // BuildDay 把某天的两个 12h 分卷组装成一个日包。
@@ -44,7 +46,7 @@ func BuildDay(l Layout, day time.Time, h Header, now time.Time, force bool) (Res
 		return Result{Day: dayStr, Skipped: true, Bytes: st.Size()}, nil
 	}
 
-	segs, err := DaySegments(l, d)
+	segs, unverified, err := DaySegmentsInWindow(l, d, d.AddDate(0, 0, 1))
 	if err != nil {
 		return Result{}, err
 	}
@@ -73,7 +75,7 @@ func BuildDay(l Layout, day time.Time, h Header, now time.Time, force bool) (Res
 
 	// 第二遍：流式写入 .tmp。
 	var hdr strings.Builder
-	h.writeLines(&hdr, now, dayStr, segs, cov)
+	h.writeLines(&hdr, now, dayStr, segs, cov, unverified)
 	extBytes := int64(len(hdr.String()))
 	extLines := int64(strings.Count(hdr.String(), "\n"))
 
@@ -163,6 +165,14 @@ func scanSegment(path string) (segmentStat, error) {
 					st.first = ts
 				}
 				st.last = ts
+				// 覆盖区间用 min/max，而不是 first/last：时钟回拨时 first 可能
+				// 大于 last，拿它判窗口会漏卷（审计意见）。
+				if st.min == "" || ts < st.min {
+					st.min = ts
+				}
+				if ts > st.max {
+					st.max = ts
+				}
 			}
 		}
 		if err != nil {

@@ -58,6 +58,24 @@ Go 用它切分卷与日包。因此：
 |---|---|---|
 | `trunc=1` | 正文超预算被截断 | 字段缺失是真缺失，不是空值 |
 | `[SEG] … closed=rotate\|close` | 本卷正常关闭 | **有 footer ≠ 绝对完整**（footer 之后仍可能写入）；**无 footer ≠ 内容全丢**（崩溃来不及写） |
+
+**`[SEG]` 字段语义（2026-12-12 冻结）**
+
+```
+[SEG] stream=<s> file=<name> run=<runID> offset=<open 字节> sbytes=<本会话字节>
+      bytes=<close 时整文件字节> lines=<本会话行数> first=<本会话首行> last=<本会话末行>
+      q=<本会话 qmin>..<qmax> closed=<rotate|close>
+```
+
+- `lines` / `first` / `last` / `q` / `sbytes` **只属于本条所代表的写入会话**；
+  同一文件可以有多条 `[SEG]`（VPN 停止后重启、跨 12:00 换卷），这是正常现象。
+- `offset` 是**字节偏移**（不是行号）；`offset + sbytes` = 该会话的字节区间终点。
+- `bytes` 是关闭前整文件总量，用于对数，不代表本会话。
+- `run` 是管线 RunID；非管线构造（测试/工具）为 0。
+
+**核对规则（有前提）**：仅当「单写者 + 只追加 + 无截断/覆盖 + 无并发进程」成立时，
+同一 `file` 的 `sum(sbytes)` 与最后一条 `bytes` 之差 = 未及自述的字节（进程被杀）。
+`wipeLogs` 会截断文件，截断前写入的旧 `[SEG]` 不再参与对数；并发多进程写同一文件不受支持。
 | `[ZT-SWITCH] … derived=1` | 派生记录 | `start` 不是起点、`count` 不是 rebind 数 |
 | 空 `[SEG] lines=0` | 该流当天没有事件 | 与"该流未接入"（完全没有 `[SEG]`）不同 |
 

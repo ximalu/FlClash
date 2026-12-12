@@ -59,14 +59,27 @@ class LiveSegment {
     return (first, last);
   }
 
-  /// 真实覆盖区间（UTC）。null = 没有任何可解析的时间戳。
+  /// 真实覆盖区间（UTC）= 全部可信时间戳的 **min..max**。
+  ///
+  /// 刻意不用 first/last：时钟回拨时首行可能晚于末行，用它们判窗口会漏卷；
+  /// min/max 保证“文件里出现过的每一行”都落在区间内。
   (DateTime, DateTime)? get coveredUtc {
-    final (first, last) = range;
-    final f = _parseUtc(first);
-    final l = _parseUtc(last);
-    if (f == null || l == null) return null;
-    return (f, l);
+    DateTime? min;
+    DateTime? max;
+    for (final line in text.split('\n')) {
+      final m = _lineTs.firstMatch(line);
+      if (m == null) continue;
+      final ts = _parseUtc(m.group(1)!);
+      if (ts == null) continue;
+      if (min == null || ts.isBefore(min)) min = ts;
+      if (max == null || ts.isAfter(max)) max = ts;
+    }
+    if (min == null || max == null) return null;
+    return (min, max);
   }
+
+  /// 非空但没有任何可信时间戳：按“宁可多带”保守纳入，并由此标记。
+  bool get unverified => text.isNotEmpty && coveredUtc == null;
 
   static DateTime? _parseUtc(String s) {
     if (s == '-' || s.isEmpty) return null;
@@ -107,7 +120,10 @@ class LiveSegment {
 /// 其实是空的”错觉。末尾 +1s 容差让正好落在边界上的最后一行也算进来。
 bool intersects(LiveSegment s, DateTime fromUtc, DateTime toUtc) {
   final covered = s.coveredUtc;
-  if (covered == null) return false;
+  if (covered == null) {
+    // 空文件没有内容；非空但无时间戳 → 保守纳入（宁可多带，不静默漏证据）。
+    return s.text.isNotEmpty;
+  }
   return covered.$1.isBefore(toUtc) &&
       covered.$2.add(const Duration(seconds: 1)).isAfter(fromUtc);
 }

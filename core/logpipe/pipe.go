@@ -145,7 +145,7 @@ func New(cfg Config) (*Pipeline, error) {
 			inner = cfg.NewSink(s)
 		} else {
 			// 命名与行前缀必须用同一个时钟（见 NewFileSinkAt 的注释）。
-			inner = logarchive.NewFileSinkAt(cfg.Layout, string(s), cfg.Now)
+			inner = logarchive.NewFileSinkAtRun(cfg.Layout, string(s), cfg.Now, cfg.RunID)
 		}
 		g := &guardedSink{inner: inner}
 		slots, slotSize := cfg.QueueSlots, logring.SlotSize

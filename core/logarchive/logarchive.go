@@ -135,6 +135,108 @@ func DaySegments(l Layout, day time.Time) ([]Segment, error) {
 	return out, nil
 }
 
+// parseUTCStamp 解析正文行首时间戳（UTC）。
+func parseUTCStamp(s string) (time.Time, bool) {
+	t, err := time.Parse("2006-01-02 15:04:05", s)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t.UTC(), true
+}
+
+// streamOfLiveName 从分卷名取 stream，并校验它属于本布局。
+func streamOfLiveName(name string, l Layout) (string, bool) {
+	base := strings.TrimSuffix(name, ".log")
+	if base == name {
+		return "", false
+	}
+	i := strings.LastIndex(base, "-")
+	if i <= 0 {
+		return "", false
+	}
+	half := base[i+1:]
+	if half != "0" && half != "1" {
+		return "", false
+	}
+	rest := base[:i]
+	j := strings.LastIndex(rest, "-")
+	if j <= 0 || len(rest[j+1:]) != 8 {
+		return "", false
+	}
+	stream := rest[:j]
+	for _, s := range l.Streams {
+		if string(s) == stream {
+			return stream, true
+		}
+	}
+	return "", false
+}
+
+// DaySegmentsInWindow 返回正文覆盖与 [from,to) 相交的 live 分卷。
+//
+// 三态规则（Dart `intersects` 与这里必须一致）：
+//  1. 有可信 UTC 时间戳 → 用 min..max 判交集；
+//  2. 非空但无任何可信时间戳 → 保守纳入，并返回名字到 unverified 名单；
+//  3. 空文件 → 不纳入（无内容）。
+//
+// 不看文件名：文件名只是“创建时本地墙钟”的标签，改时区后不可靠。
+func DaySegmentsInWindow(l Layout, from, to time.Time) ([]Segment, []string, error) {
+	l = l.normalized()
+	entries, err := os.ReadDir(l.LiveDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil, nil
+		}
+		return nil, nil, err
+	}
+	var out []Segment
+	var unverified []string
+	for _, e := range entries {
+		name := e.Name()
+		stream, ok := streamOfLiveName(name, l)
+		if !ok {
+			continue
+		}
+		path := filepath.Join(l.LiveDir, name)
+		st, err := scanSegment(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		if st.bytes == 0 {
+			continue
+		}
+		seg := Segment{Stream: stream, Path: path, Bytes: st.bytes}
+		if st.min == "" {
+			unverified = append(unverified, name)
+			out = append(out, seg)
+			continue
+		}
+		mn, ok1 := parseUTCStamp(st.min)
+		mx, ok2 := parseUTCStamp(st.max)
+		if !ok1 || !ok2 {
+			unverified = append(unverified, name)
+			out = append(out, seg)
+			continue
+		}
+		if mn.Before(to) && mx.Add(time.Second).After(from) {
+			out = append(out, seg)
+		}
+	}
+	order := make(map[string]int, len(l.Streams))
+	for i, s := range l.Streams {
+		order[string(s)] = i
+	}
+	// 保持「流顺序 → 卷名」的稳定次序：日包正文靠这个次序与 header 对得上。
+	sort.Slice(out, func(i, j int) bool {
+		if order[out[i].Stream] != order[out[j].Stream] {
+			return order[out[i].Stream] < order[out[j].Stream]
+		}
+		return out[i].Path < out[j].Path
+	})
+	sort.Strings(unverified)
+	return out, unverified, nil
+}
+
 // ArchiveInfo 是一个已存在的日包。
 type ArchiveInfo struct {
 	Day   string // 2006-01-02
@@ -190,7 +292,7 @@ type Header struct {
 
 // writeLines 把 header 写成与导出包同形的 key: value 行，并以 end-of-header 收尾。
 // exportedAt / scope / archiveDate / coverage / aux* 依赖当天数据，由组装处传入。
-func (h Header) writeLines(b *strings.Builder, exportedAt time.Time, day string, aux []Segment, coverage [2]string) {
+func (h Header) writeLines(b *strings.Builder, exportedAt time.Time, day string, aux []Segment, coverage [2]string, unverified []string) {
 	fmt.Fprintln(b, archiveHeaderStart)
 	fmt.Fprintf(b, "appVersion: %s\n", orDash(h.AppVersion))
 	fmt.Fprintf(b, "buildId: %s\n", orDash(h.BuildID))
@@ -217,6 +319,11 @@ func (h Header) writeLines(b *strings.Builder, exportedAt time.Time, day string,
 	fmt.Fprintf(b, "auxCount: %d\n", len(aux))
 	for _, s := range aux {
 		fmt.Fprintf(b, "aux: %s bytes=%d\n", filepath.Base(s.Path), s.Bytes)
+	}
+	if len(unverified) > 0 {
+		// 非空但无可信 UTC 时间戳的卷：按“宁可多带”纳入，但必须标记，
+		// 否则研究侧无法区分“确实覆盖了这天”与“无法判定”。
+		fmt.Fprintf(b, "unverifiedSegments: %d %s\n", len(unverified), strings.Join(unverified, ","))
 	}
 	fmt.Fprintln(b, archiveHeaderEnd)
 }
