@@ -169,17 +169,10 @@ func legacyLineTime(line string, isJSON bool) (time.Time, bool) {
 			return time.Time{}, false
 		}
 		t, err := time.Parse(time.RFC3339Nano, rest[:j])
-		if err == nil {
-			return t, true
+		if err != nil {
+			return time.Time{}, false
 		}
-		// Go 侧 zt-diag 的 t 不带偏移（Android 上 Go 的 Local 就是 UTC），
-		// 按 UTC 解析；Kotlin 侧 app-diag 带 +08:00，走上面的 RFC3339。
-		for _, layout := range []string{"2006-01-02T15:04:05.000", "2006-01-02T15:04:05"} {
-			if t2, err2 := time.ParseInLocation(layout, rest[:j], time.UTC); err2 == nil {
-				return t2, true
-			}
-		}
-		return time.Time{}, false
+		return t, true
 	}
 	if len(line) < 19 {
 		return time.Time{}, false

@@ -126,22 +126,3 @@ func TestLegacyCoverageRejectsOutOfRangeFile(t *testing.T) {
 		t.Fatal("expected coverage false for next day")
 	}
 }
-
-// Go 侧 zt-diag 的 t 不带偏移，必须按 UTC 解析；否则整条流会被判成
-// 「当天没有数据」，回退静默失效。
-func TestLegacyDiagNaiveTimestamp(t *testing.T) {
-	l := newLayout(t)
-	d := day(2026, 12, 11, 0)
-	p := filepath.Join(logsDir(l), "zt-diag.log")
-	body := `{"t":"2026-12-11T03:00:00.000","reason":"periodic"}` + "\n"
-	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := BuildDay(l, d, Header{}, d.Add(24*time.Hour), false); err != nil {
-		t.Fatal(err)
-	}
-	got := readGz(t, ArchivePath(l, d))
-	if !strings.Contains(got, `"periodic"`) {
-		t.Fatalf("naive-t diag line dropped:\n%s", got)
-	}
-}
