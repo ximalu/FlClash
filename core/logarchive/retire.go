@@ -74,9 +74,11 @@ func ScanLiveDays(l Layout) ([]LiveDay, error) {
 
 // PruneLive 删掉已经不可能再被「最近 12 小时」引用的 live 分卷。
 //
-// 规则：某天 D 的分卷保留到 D+1 12:00（+1h 余量）。因为零点后的前 12 小时上传
-// 窗口会跨天，会引用前一天的第二个分卷；12:00 之后窗口不再跨天，可以安全删除。
-// 不按 mtime 判：用户改过时钟时 mtime 不可信，一律按文件名里的日期。
+// 规则（按 **本地日界** l.loc()）：某天 D 的 live 分卷保留到 D+1 本地 13:00
+// （= D 本地日结束 + liveKeepAfterDayEnd 13 h：本地 12:00 之后再留 1 h 余量）。
+// 因为本地零点后的前 12 小时上传窗口会跨本地日界，会引用前一天的第二个分卷
+// （本地 12:00–24:00）；本地 12:00 之后窗口不再跨天，可以安全删除。
+// 不按 mtime 判：用户改过时钟时 mtime 不可信，一律按文件名里的（本地墙钟）日期。
 func PruneLive(l Layout, now time.Time) ([]string, error) {
 	days, err := ScanLiveDays(l)
 	if err != nil {
