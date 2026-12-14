@@ -190,4 +190,70 @@ void main() {
     expect(ExportCursor.decode(cursorRaw).streams['zt-events']!.line, 2,
         reason: '失败绝不能动游标');
   });
+
+  test('E5 跨层 fixture：D1–D7 真实记录经导出链路完整保留', () async {
+    // 7 条真实格式样本（字段与 core/logpipe/FORMAT.md §6 一致）
+    const d1 =
+        '2026-12-12 12:10:01Z [ZT-DIAG] {"t":"2026-12-12T12:10:01.000Z","reason":"sendto-fail","d":1,"windowMs":1000,"fails":2,"missed":0,"byErrno":[{"errno":101,"name":"ENETUNREACH","n":2}],"top":[{"ep":"113.101.1.2:9993","fam":4,"errno":101,"n":2}],"endpointsOmitted":0}\n';
+    const d2 =
+        '2026-12-12 12:11:00Z [ZT-DIAG] {"t":"2026-12-12T12:11:00.000Z","reason":"peer-digest","d":2,"known":true,"peers":[{"addr":"a5cd13296e","paths":2,"pref":1,"rxS":200,"prefPath":{"addr":"113.101.1.2","port":9993,"fam":4,"rxS":200,"txS":3},"pathsOmitted":1}]}\n';
+    const d3 =
+        '2026-12-12 12:12:00Z [ZT-DIAG] {"t":"2026-12-12T12:12:00.000Z","reason":"periodic","metrics":{"frame_in":1,"frame_out":2,"ok_in":3,"nodeGen":1,"socketGen":2}}\n';
+    const d4 =
+        '2026-12-12 12:13:00Z [ZT-DIAG] {"t":"2026-12-12T12:13:00.000Z","reason":"peer-frames","d":4,"windowMs":10000,"peers":2,"tx":140,"rx":138,"top":[{"addr":"192.168.196.81","tx":120,"rx":118}],"peersOmitted":0,"dropped":0}\n';
+    const d5 =
+        '2026-12-12 12:14:00Z [ZT-DIAG] {"t":"2026-12-12T12:14:00.000Z","reason":"mihomo","d":5,"windowMs":300000,"conns":4,"newConns":2,"upTotal":1048576,"downTotal":8388608,"memMB":37,"dialErr":3,"dnsErr":1}\n';
+    const d6 =
+        '2026-12-12 12:16:00Z [APP] {"t":"2026-12-12T12:16:00.000+08:00","kind":"diag","zt":{"net":"wifi(validated)","bindFailures":0,"lastBindErr":null,"netSel":{"known":2,"notLosing":1,"validated":1,"list":[{"id":"100","transports":["wifi"],"iface":"wlan0","validated":true,"losing":false,"score":0,"chosen":true}]}}}\n';
+    const d7 = '2026-12-12 12:17:00Z [SYS] battery=87 charging=true doze=0\n';
+    await _write('$live/zt-diag-20261212-1.log', d1 + d2 + d3 + d4 + d5);
+    await _write('$live/app-diag-20261212-1.log', d6);
+    await _write('$live/zt-events-20261212-1.log', d7);
+
+    final result = await buildExport(
+      _req(
+        home: home.path,
+        cursor: const ExportCursor(),
+        from: DateTime.utc(2026, 12, 12, 12),
+        to: DateTime.utc(2026, 12, 12, 13),
+      ),
+    );
+    final text = await _gunzip(result.file);
+
+    for (final marker in <String>[
+      '"d":1',
+      '"reason":"sendto-fail"',
+      '"d":2',
+      'a5cd13296e',
+      '"prefPath"',
+      '"d":4',
+      '"peer-frames"',
+      '192.168.196.81',
+      '"d":5',
+      '"memMB":37',
+      '"netSel"',
+      '"chosen":true',
+      '[SYS] battery=87',
+    ]) {
+      expect(text, contains(marker), reason: '跨层导出丢失 D 记录标记 $marker');
+    }
+    // 每条 diag JSON 行解压后仍是可解析的单行 JSON（没有被包装/转义）。
+    var jsonDiag = 0;
+    for (final line in text.split('\n')) {
+      final i = line.indexOf('{');
+      if (i < 0 ||
+          (!line.contains('[ZT-DIAG]') && !line.contains('[APP]'))) {
+        continue;
+      }
+      final payload = line.substring(i, line.lastIndexOf('}') + 1);
+      final decoded = jsonDecode(payload);
+      expect(decoded, isA<Map<String, dynamic>>());
+      jsonDiag++;
+    }
+    expect(jsonDiag, 6, reason: 'D1–D6 六条 JSON 记录必须都可解析');
+    final advanced = advanceCursor(result.baseCursor, result.segments);
+    expect(advanced.streams['zt-diag']!.line, 5);
+    expect(advanced.streams['app-diag']!.line, 1);
+    expect(advanced.streams['zt-events']!.line, 1);
+  });
 }

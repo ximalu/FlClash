@@ -117,7 +117,7 @@ Go 用它切分卷与日包。因此：
   preferred 路径 + `pathsOmitted`），并在 zt-datapath 写一行同源的 `[ZT] peers …` 文本。
 - D3：**已在快照里**。`metrics` 段由 `coreMetricValues()` 写入 18 个 verb + `nodeGen/socketGen`
   （`diag.go:186-203`），有单测；同样缺节奏。
-- 节奏取舍（待定）：把整份 JSON 提到 10 s 会让体积 ×6（约 50–100 MB/天），不可接受。
+- 节奏取舍（已定）：把整份 JSON 提到 10 s 会让体积 ×6（约 50–100 MB/天），不可接受。
   取舍：完整 JSON 维持 60 s；D2 另发紧凑记录（zt-diag `d=2` + datapath 一行文本），10 s 一次，
   实测 150–400 B/记录（随 LEAF 数线性）。体积已计入容量预算（约 3–7 MB/天）。
 - D6：Kotlin `PhysicalNetworkTracker` 已有候选网络与能力表，缺的是导出；
@@ -131,3 +131,18 @@ Go 用它切分卷与日包。因此：
 
 **因此「先出肉身」是错误判断**：七项里四项数据源已现成，剩下三项是接线而非新架构。
 本批按上表实现，不再把 D 归入未来。
+
+### D 记录 ↔ JSON 键对照表（2026-12-15 C3 补，冻结）
+
+| D | 流 / 标签 | reason | 节奏 | 必填键 | 可选 / 计数键 | 生产者 |
+|---|---|---|---|---|---|---|
+| D1 | `zt-diag` / `[ZT-DIAG]` | `sendto-fail` | 1 s（仅窗口内有硬失败时） | `t`, `reason`, `d`, `windowMs`, `fails`, `missed`, `byErrno[{errno,name,n}]`, `top[{ep,fam,errno,n}]`, `endpointsOmitted` | — | `zerotier/sendfail.go`（`SendFailSummary.JSON`） |
+| D2 | `zt-diag` / `[ZT-DIAG]` | `peer-digest` | 10 s 硬心跳 + 结构变化 ≥1 s | `t`, `reason`, `d`, `known`, `peers[].{addr,paths,pref,rxS}` | `prefPath{addr,port,fam,rxS,txS}` / `prefPathMissing` / `pathsOmitted` | `zerotier/peerdigest.go` |
+| D3 | `zt-diag` / `[ZT-DIAG]` | `periodic` / `health:*` / 事件 | 60 s（异常 15 s，健康变化即时） | `t`, `reason`, `status`, `sendErrno`, `goroutines`, `sock`, `metrics{18 verb + nodeGen/socketGen}` | `restarting`, `framesTx`, `framesRx` | `zerotier/diag.go`（`DiagSnapshot` / `metricsSnapshot`） |
+| D4 | `zt-diag` / `[ZT-DIAG]` | `peer-frames` | 10 s（仅窗口内有帧时） | `t`, `reason`, `d`, `windowMs`, `peers`, `tx`, `rx`, `top[{addr,tx,rx}]`, `peersOmitted`, `dropped` | — | `zerotier/peerframes.go` |
+| D5 | `zt-diag` / `[ZT-DIAG]` | `mihomo` | 5 min（零值也写） | `t`, `reason`, `d`, `windowMs`, `conns`, `newConns`, `upTotal`, `downTotal`, `memMB`, `dialErr`, `dnsErr`（后两项为日志行分类，非权威） | — | `tun/mihomo_digest_pure.go` |
+| D6 | `app-diag` / `[APP]` 快照内 `zt.netSel` | —（随 Kotlin 快照） | 随 Kotlin 快照节奏 | `zt.netSel.{known,notLosing,validated,list[]}`；`list[]` 元素 `{id,transports[],iface,validated,losing,score,chosen}` | — | `PhysicalNetworkTracker.kt` → `EmitAppDiag` 原样透传 |
+| D7 | `zt-events` / `[SYS]` | — | 事件驱动 | `[SYS] <系统状态事件>`（管线可用） | 管线未开时退回旧 `logs/zt-events.log` | `zerotier/eventlog.go`（`NoteAppEvent`） |
+
+口径精度：`t` 为 ISO8601 带偏移（Go `…Z`，Kotlin `…+08:00`）；单行 JSON ≤4096 B；
+表中列为“必填键”的键缺失即消费端报错（新增字段可忽略，删字段/改语义必须升 `format`）。
