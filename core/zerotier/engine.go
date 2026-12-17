@@ -232,6 +232,14 @@ type Engine struct {
 
 	frames chan Frame
 
+	// engineGen 是这个 Engine 对象的进程内序号（StartEngine 新建时 +1）；
+	// 日志里与 flow router 的 tunGen 配对，用来直接看出「引擎被复用还是新建」
+	// （台账 #113）。
+	engineGen uint64
+
+	// framesClaim 保证 Frames() 只有一个消费者（见 frames_claim.go）。
+	framesClaim framesClaim
+
 	// bgDeadline is the shared next-background-task deadline (ms epoch).
 	// receiveLoop updates it from processWirePacket's returned deadline;
 	// backgroundLoop consumes it and only calls processBackgroundTasks when
@@ -451,6 +459,7 @@ func StartEngine(cfg Config, protect func(int) bool, homeDir string) (*Engine, e
 				routes:     NewRouteTable(),
 				lastRoutes: NewRouteTable(),
 				frames:     make(chan Frame, frameChannelCap),
+				engineGen:  nextEngineGen(),
 			}
 			// 先装转换信号再公布槽位：否则并发的 StartEngine 会读到
 			// state=STARTING 而 transition=nil，退到 slotDone 上等一个「启动成功
@@ -472,7 +481,7 @@ func StartEngine(cfg Config, protect func(int) bool, homeDir string) (*Engine, e
 			e.setState(StateRunning)
 			e.endTransition(ch)
 			globalLifecycleMu.Unlock()
-			Infof("[ZT] engine RUNNING (node=%010x port=%d)", e.nodeAddress(), e.boundPort())
+			Infof("[ZT] engine RUNNING (node=%010x port=%d engineGen=%d)", e.nodeAddress(), e.boundPort(), e.EngineGen())
 			return e, nil
 		}
 
@@ -480,6 +489,7 @@ func StartEngine(cfg Config, protect func(int) bool, homeDir string) (*Engine, e
 		case StateRunning:
 			// 唯一有效 owner：幂等返回（只刷新 protect 回调）。
 			eng.setProtectFn(protect)
+			Infof("[ZT] engine reused (state=RUNNING) engineGen=%d node=%010x", eng.EngineGen(), eng.nodeAddress())
 			return eng, nil
 		case StateStarting:
 			if trans == nil {
@@ -758,7 +768,7 @@ func (e *Engine) Stop() {
 	if wasRunning {
 		// 关闭 VPN = 一次完整的运行周期结束，启动错误随之失效。
 		clearStartError()
-		Infof("[ZT] engine STOPPED")
+		Infof("[ZT] engine STOPPED engineGen=%d", e.engineGen)
 		// 0.9.37：会话终点标记，与 `[boot] session start` 成对（前缀同样冻结）。
 		Infof("[boot] session end")
 	}
