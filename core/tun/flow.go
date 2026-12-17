@@ -5,6 +5,7 @@ package tun
 import (
 	"bytes"
 	"core/zerotier"
+	"errors"
 	"fmt"
 	"github.com/metacubex/mihomo/log"
 	"net/netip"
@@ -32,16 +33,28 @@ const (
 // 来源，来自 ZT config callback，绝无硬编码网段）分流。mihomo 分支与 M0 完全
 // 相同（socketpair 透传），未重新设计。
 type flowRouter struct {
-	tunFile    *os.File // 真实 TUN fd（来自 VpnService）
-	mihomoSock *os.File // socketpair 泵侧端点（另一端交给 sing_tun）
-	mihomoFd   int      // 应交给 sing_tun 的 fd
-	adapter    *zerotier.Adapter
-	eng        *zerotier.Engine
-	writer     *tunWriter // 唯一向 TUN 写入的 goroutine（errno 分类 + 计数）
+	gen         uint64   // == tunWriter gen（datapath 的 gen=），进程内单调递增
+	tunFile     *os.File // 真实 TUN fd（来自 VpnService）
+	tunPollable bool     // fd 已交给 Go runtime poller：SetReadDeadline 能唤醒 Read
+	mihomoSock  *os.File // socketpair 泵侧端点（另一端交给 sing_tun）
+	sockFd      int      // mihomoSock 的裸 fd（unblock 时 shutdown(2) 用）
+	mihomoFd    int      // 应交给 sing_tun 的 fd
+	adapter     *zerotier.Adapter
+	eng         *zerotier.Engine
+	writer      *tunWriter // 唯一向 TUN 写入的 goroutine（errno 分类 + 计数）
 
-	stopCh chan struct{}
-	wg     sync.WaitGroup
-	once   sync.Once
+	// framesTok 是本 router 对 eng.Frames() 的唯一消费权凭据（见
+	// zerotier.ClaimFrames）。挂上第二个消费者会让两个 frameLoop 平分入向帧。
+	framesTok zerotier.FrameConsumerToken
+
+	// stop 是本 router 唯一的停止协议（见 router_stop.go）。
+	stop *routerStop
+
+	// consumerWG 只装 frameLoop（frames 消费者）；ioWG 装 writer / tunLoop /
+	// mihomoLoop / tickLoop。拆开是因为「消费权归还」只依赖 frameLoop 退出，
+	// 不能等那些可能卡在阻塞 Read 上的 loop。
+	consumerWG sync.WaitGroup
+	ioWG       sync.WaitGroup
 
 	// ztHeld 统计「命中 lastKnown ZT 路由但 ZT 未就绪」而丢弃的包数（只由
 	// routePacket 所在 goroutine 写，无需原子）。
@@ -56,21 +69,35 @@ type flowRouter struct {
 // flowRouter 不再 close 它；但若调用方在 sing_tun.New 之前失败，必须由
 // 调用方关闭 mihomoFd（见 tun.go 失败路径）。
 func newFlowRouter(tunFd int, eng *zerotier.Engine, tunIPv4 netip.Addr) (*flowRouter, error) {
+	gen := nextTunGen()
+	// 一个 Engine 只允许一个 Frames() 消费者（台账 #113）。拿不到就明确失败：
+	// 调用方应拒绝创建，而不是把第二个 frameLoop 挂到同一个 channel 上平分帧。
+	tok, err := eng.ClaimFrames(fmt.Sprintf("flow-router gen=%d", gen))
+	if err != nil {
+		return nil, err
+	}
 	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
 	if err != nil {
+		eng.ReleaseFrames(tok)
 		return nil, err
 	}
 	for _, fd := range fds {
 		_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_SNDBUF, pumpSockBuf)
 		_ = unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, pumpSockBuf)
 	}
+	// 真实 TUN fd 走 pollable 包装：只有它能被 SetReadDeadline 唤醒，外部
+	// 「停 VPN」才能不等 fd 自己报错就结束 tunLoop（见 file_pollable.go）。
+	tunFile, tunPollable := wrapPollableFile(tunFd, "tun")
 	f := &flowRouter{
-		tunFile:    os.NewFile(uintptr(tunFd), "tun"),
-		mihomoSock: os.NewFile(uintptr(fds[0]), "flow-sock"),
-		mihomoFd:   fds[1],
-		eng:        eng,
-		adapter:    zerotier.NewAdapter(eng),
-		stopCh:     make(chan struct{}),
+		gen:         gen,
+		tunFile:     tunFile,
+		tunPollable: tunPollable,
+		mihomoSock:  os.NewFile(uintptr(fds[0]), "flow-sock"),
+		sockFd:      fds[0],
+		mihomoFd:    fds[1],
+		eng:         eng,
+		adapter:     zerotier.NewAdapter(eng),
+		framesTok:   tok,
 	}
 	f.adapter.Out = f.writeTUN
 	// 出向路径失效看门狗需要「我们自己发了多少 / 回了多少」：只有 adapter 的
@@ -81,32 +108,45 @@ func newFlowRouter(tunFd int, eng *zerotier.Engine, tunIPv4 netip.Addr) (*flowRo
 		return st.Snat, st.Dnat
 	})
 	f.adapter.SetTUNAddress(tunIPv4)
-	f.writer = newTunWriter(f.tunFile, nextTunGen())
-	f.wg.Add(1)
+	f.writer = newTunWriter(f.tunFile, gen)
+
+	f.stop = newRouterStop(f.unblockLoops, f.teardown)
+
+	f.ioWG.Add(1)
 	go func() {
-		defer f.wg.Done()
+		defer f.ioWG.Done()
 		f.writer.run()
 	}()
-	f.wg.Add(4)
+	f.consumerWG.Add(1)
+	go f.frameLoop()
+	f.ioWG.Add(2)
 	go f.tunLoop()
 	go f.mihomoLoop()
-	go f.frameLoop()
+	f.ioWG.Add(1)
 	go f.tickLoop()
-	log.Infoln("[TUN] flow router started (ZeroTier enabled): real fd=%d socketpair=(%d,%d)", tunFd, fds[0], fds[1])
+	zerotier.Infof("[TUN] flow router started gen=%d engineGen=%d real fd=%d socketpair=(%d,%d) pollable=%v",
+		gen, eng.EngineGen(), tunFd, fds[0], fds[1], tunPollable)
 	return f, nil
 }
 
 // tunLoop: 真实 TUN → 按 managed routes 分流 → ZT / mihomo
 func (f *flowRouter) tunLoop() {
-	defer f.wg.Done()
+	defer f.ioWG.Done()
 	buf := make([]byte, flowBufSize)
 	for {
 		n, err := f.tunFile.Read(buf)
 		if err != nil {
-			if !isPumpFdErr(err) {
+			reason := "tun-read-end"
+			// 停 VPN 时 unblockLoops 会设已过期的读 deadline（pollable 时）→
+			// ErrDeadlineExceeded 是正常唤醒，不记 Warn；其它读错才记。
+			if !f.stop.Stopping() && !isPumpFdErr(err) && !errors.Is(err, os.ErrDeadlineExceeded) {
 				log.Warnln("[TUN] flow tun read: %v", err)
+				reason = "tun-read-err"
 			}
-			f.shutdown()
+			f.stop.request(reason)
+			return
+		}
+		if f.stop.Stopping() {
 			return
 		}
 		f.routePacket(buf[:n])
@@ -136,41 +176,59 @@ func (f *flowRouter) routePacket(pkt []byte) {
 		return
 	}
 	if _, err := f.mihomoSock.Write(pkt); err != nil {
+		if f.stop.Stopping() {
+			return
+		}
 		log.Warnln("[TUN] flow mihomo write: %v", err)
-		f.shutdown()
+		f.stop.request("mihomo-write-err")
 		return
 	}
 }
 
 // mihomoLoop: sing_tun → socketpair → 真实 TUN（与 M0 pump 相同）
 func (f *flowRouter) mihomoLoop() {
-	defer f.wg.Done()
+	defer f.ioWG.Done()
 	buf := make([]byte, flowBufSize)
 	for {
 		n, err := f.mihomoSock.Read(buf)
 		if err != nil {
-			if !isPumpFdErr(err) {
+			reason := "mihomo-read-end"
+			if !f.stop.Stopping() && !isPumpFdErr(err) {
 				log.Warnln("[TUN] flow sock read: %v", err)
+				reason = "mihomo-read-err"
 			}
-			f.shutdown()
+			f.stop.request(reason)
+			return
+		}
+		if f.stop.Stopping() {
 			return
 		}
 		if _, err := f.tunFile.Write(buf[:n]); err != nil {
-			log.Warnln("[TUN] flow tun write: %v", err)
-			f.shutdown()
+			if !f.stop.Stopping() {
+				log.Warnln("[TUN] flow tun write: %v", err)
+				f.stop.request("tun-write-err")
+			}
 			return
 		}
 	}
 }
 
 // frameLoop: ZT 网络帧 → adapter（ARP/NDP 应答/学习 + IP 载荷 → TUN）
+//
+// 它是 eng.Frames() 的唯一消费者（消费权凭据 f.framesTok）。stopCh 一关就
+// 退出：先查一次再 select，避免 stop 之后还从 channel 里抢走帧。
 func (f *flowRouter) frameLoop() {
-	defer f.wg.Done()
+	defer f.consumerWG.Done()
 	for {
+		select {
+		case <-f.stop.StopCh():
+			return
+		default:
+		}
 		select {
 		case fr := <-f.eng.Frames():
 			f.adapter.HandleFrame(fr)
-		case <-f.stopCh:
+		case <-f.stop.StopCh():
 			return
 		}
 	}
@@ -178,12 +236,12 @@ func (f *flowRouter) frameLoop() {
 
 // tickLoop: 周期清理 ARP/NDP 表与 pending 队列
 func (f *flowRouter) tickLoop() {
-	defer f.wg.Done()
+	defer f.ioWG.Done()
 	t := time.NewTicker(1 * time.Second)
 	defer t.Stop()
 	for {
 		select {
-		case <-f.stopCh:
+		case <-f.stop.StopCh():
 			return
 		case now := <-t.C:
 			f.adapter.Cleanup(now)
@@ -305,22 +363,56 @@ func tunGetIFF(fd uintptr) (string, uint32, bool) {
 	return name, flags, true
 }
 
-// shutdown 停止所有 goroutine 并按序拆除 ZT engine。幂等。
-func (f *flowRouter) shutdown() {
-	f.once.Do(func() {
-		close(f.stopCh)
-		if f.writer != nil {
-			f.writer.shutdown(500 * time.Millisecond)
-		}
-		_ = f.tunFile.Close()
-		_ = f.mihomoSock.Close()
-		f.wg.Wait()
-		if f.eng != nil {
-			f.eng.Stop()
-		}
-		log.Infoln("[TUN] flow router stopped")
-	})
+// unblockLoops 唤醒阻塞在 Read/Write 上的 loop（routerStop 的 unblock）。
+//   - tunFile（pollable 时）设一个已过期的读 deadline（见 file_pollable.go）；
+//   - mihomoSock 直接 shutdown(2)：AF_UNIX DGRAM 关对端不会让 Read 报错
+//     （实测永远阻塞），shutdown 才会让 Read 返回 EOF（2026-12-17 实测）。
+func (f *flowRouter) unblockLoops() {
+	if f.tunPollable {
+		_ = f.tunFile.SetReadDeadline(time.Now())
+	}
+	if f.sockFd >= 0 {
+		_ = unix.Shutdown(f.sockFd, unix.SHUT_RDWR)
+	}
 }
+
+// teardown 在独立 finisher goroutine 里执行一次（routerStop 保证）——不在
+// 任何被追踪的 loop 里，所以 wg 等待永远不会等自己（旧实现自死锁的根因）。
+func (f *flowRouter) teardown() {
+	// 1) frameLoop 退出即归还消费权：此后新 router 才能合法接管 eng.Frames()。
+	f.consumerWG.Wait()
+	f.eng.ReleaseFrames(f.framesTok)
+	// 2) 写线程排空（尽力 500 ms）。
+	if f.writer != nil {
+		f.writer.shutdown(500 * time.Millisecond)
+	}
+	// 3) 其余 loop 退出。正常毫秒级；tunFile 非 pollable 时可能卡在 Read，
+	//    有界等待后继续收尾，不让一个卡死的读挡住消费权归还与 engine 停止。
+	if !waitGroupTimeout(&f.ioWG, 2*time.Second) {
+		zerotier.Warnf("[TUN] flow router stop: io loops still blocked after 2s gen=%d", f.gen)
+	}
+	_ = f.tunFile.Close()
+	_ = f.mihomoSock.Close()
+	// 4) 最后才停 engine：消费权已归还、loop 已退出，不会再有旧消费者。
+	f.eng.Stop()
+	zerotier.Infof("[TUN] flow router stopped gen=%d engineGen=%d reason=%s waitMs=%d",
+		f.gen, f.eng.EngineGen(), f.stop.Reason(), f.stop.elapsed().Milliseconds())
+}
+
+// stopAndWait 请求停止并同步等到拆除结束（最多 timeout）。
+func (f *flowRouter) stopAndWait(timeout time.Duration) bool {
+	f.stop.request("session-close")
+	ok := f.stop.waitFor(timeout)
+	if !ok {
+		zerotier.Warnf("[TUN] flow router stop timed out after %dms gen=%d reason=%s",
+			timeout.Milliseconds(), f.gen, f.stop.Reason())
+	}
+	return ok
+}
+
+// shutdown 实现 stopper（tun.Start 失败清理 / Session.Close 都经这里）：
+// 等 frameLoop 退出、归还 frames 消费权、停 engine，最多等 3 s。
+func (f *flowRouter) shutdown() { f.stopAndWait(3 * time.Second) }
 
 var (
 	lastStatsAt   time.Time

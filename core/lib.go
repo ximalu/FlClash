@@ -19,7 +19,6 @@ import (
 	"github.com/metacubex/mihomo/component/process"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/dns"
-	"github.com/metacubex/mihomo/listener/sing_tun"
 	"github.com/metacubex/mihomo/log"
 	"golang.org/x/sync/semaphore"
 	"net"
@@ -64,7 +63,9 @@ func init() {
 var eventListener unsafe.Pointer
 
 type TunHandler struct {
-	listener *sing_tun.Listener
+	// session 是这一代 TUN 的 listener + 数据面（flowRouter / pump）。
+	// 旧实现只存 *sing_tun.Listener：拆 VPN 时没人能叫停 flowRouter（#113）。
+	session  *t.Session
 	callback unsafe.Pointer
 
 	limit *semaphore.Weighted
@@ -78,10 +79,10 @@ func (th *TunHandler) start(fd int, stack, address, dns string, protect func(int
 	_ = th.limit.Acquire(context.TODO(), 4)
 	defer th.limit.Release(4)
 	th.initHook()
-	tunListener := t.Start(fd, stack, address, dns, protect)
-	if tunListener != nil {
-		log.Infoln("TUN address: %v", tunListener.Address())
-		th.listener = tunListener
+	sess := t.Start(fd, stack, address, dns, protect)
+	if sess != nil {
+		log.Infoln("TUN address: %v", sess.Address())
+		th.session = sess
 		return
 	}
 	th.clear()
@@ -89,7 +90,7 @@ func (th *TunHandler) start(fd int, stack, address, dns string, protect func(int
 
 // protectFd 是 VpnService.protect 的原始桥接（无 listener 前置检查），
 // 供 ZeroTier 物理 UDP socket 使用：ZT socket 在 t.Start 内部创建，早于
-// sing_tun.Listener 就绪，handleProtect 的 th.listener == nil 检查会跳过它。
+// sing_tun.Listener 就绪，handleProtect 的 th.session == nil 检查会跳过它。
 // 返回 false = protect 失败（socket 仍会被自己的 TUN 捕获）。ZeroTier
 // engine 对 false 是 fail closed；mihomo 的 handleProtect 继续保持忽略。
 func (th *TunHandler) protectFd(fd int) bool {
@@ -107,21 +108,25 @@ func (th *TunHandler) close() {
 
 func (th *TunHandler) clear() {
 	th.removeHook()
-	if th.listener != nil {
-		_ = th.listener.Close()
+	hadSession := th.session != nil
+	if th.session != nil {
+		// 同步停 listener + 数据面：关 sing_tun listener 不会叫停 flowRouter
+		// （AF_UNIX DGRAM 关对端不唤醒 Read，实测），必须走 Session.Close（#113）。
+		_ = th.session.Close()
 	}
 	if th.callback != nil {
 		releaseObject(th.callback)
 	}
 	th.callback = nil
-	th.listener = nil
+	th.session = nil
+	zerotier.Infof("[TUN] handler cleared hadSession=%v", hadSession)
 }
 
 func (th *TunHandler) handleProtect(fd int) {
 	_ = th.limit.Acquire(context.Background(), 1)
 	defer th.limit.Release(1)
 
-	if th.listener == nil {
+	if th.session == nil {
 		return
 	}
 
@@ -132,7 +137,7 @@ func (th *TunHandler) handleResolveProcess(source, target net.Addr) string {
 	_ = th.limit.Acquire(context.Background(), 1)
 	defer th.limit.Release(1)
 
-	if th.listener == nil {
+	if th.session == nil {
 		return ""
 	}
 	var protocol int
@@ -204,23 +209,37 @@ func protectCurrent(fd int) bool {
 func handleStopTun() {
 	tunLock.Lock()
 	defer tunLock.Unlock()
+	stopTunLocked()
+}
+
+// stopTunLocked 关掉当前 TUN 会话（listener + 数据面 + ZT engine）并清空槽位。
+// 调用方必须持有 tunLock。同步等待数据面停稳：返回后旧 flowRouter 已不再消费
+// eng.Frames()、旧 engine 已停（#113）。槽位在 close 之后才清空，让停的过程中
+// protectCurrent 仍能解析到这一代 callback。
+func stopTunLocked() {
 	if h := currentTunHandler(); h != nil {
 		h.close()
+		tunHandlerPtr.Store(nil)
 	}
 }
 
 func handleStartTun(callback unsafe.Pointer, fd int, stack, address, dns string) {
-	handleStopTun()
 	tunLock.Lock()
 	defer tunLock.Unlock()
-	if fd != 0 {
-		h := &TunHandler{
-			callback: callback,
-			limit:    semaphore.NewWeighted(4),
-		}
-		tunHandlerPtr.Store(h)
-		h.start(fd, stack, address, dns, protectCurrent)
+	// stop + create 必须在同一个临界区：旧实现先 handleStopTun()（自己拿放一次
+	// tunLock）再拿锁新建，两次交错的 establishment 会各自看到同一个旧 handler，
+	// 后一次 Store 把前一次的 handler 覆盖掉且从不 close 它 —— 那个 handler 的
+	// flowRouter 就永远活着（#113）。
+	stopTunLocked()
+	if fd == 0 {
+		return
 	}
+	h := &TunHandler{
+		callback: callback,
+		limit:    semaphore.NewWeighted(4),
+	}
+	tunHandlerPtr.Store(h)
+	h.start(fd, stack, address, dns, protectCurrent)
 }
 
 func handleUpdateDns(value string) {

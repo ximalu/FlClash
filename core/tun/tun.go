@@ -4,6 +4,7 @@ package tun
 
 import (
 	"core/zerotier"
+	"errors"
 	"github.com/metacubex/mihomo/constant"
 	LC "github.com/metacubex/mihomo/listener/config"
 	"github.com/metacubex/mihomo/listener/sing_tun"
@@ -12,15 +13,49 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
 
 // stopper 抽象 pump 与 flowRouter 的关闭接口（tun.go 统一收尾）。
+// shutdown 返回时数据面应当已经停稳：flowRouter 的实现等 frameLoop 退出、
+// 归还 frames 消费权并 eng.Stop()（见 flow.go teardown）。
 type stopper interface{ shutdown() }
 
-func Start(fd int, stack string, address, dns string, protect func(int) bool) *sing_tun.Listener {
+// Session 是一次已建立的 TUN 数据面：sing_tun listener + 数据面
+// （flowRouter 或 M0 pump）。Close 幂等，同步停掉 listener 与数据面。
+//
+// 为什么要它（台账 #113）：旧代码只把 *sing_tun.Listener 交回 TunHandler，
+// 拆 VPN 时 listener.Close() 只关掉 sing_tun 那端；flowRouter 的 4 个 loop
+// 没有任何外部入口能叫停（AF_UNIX DGRAM 关对端不会让 Read 报错，实测），
+// 旧 router 带着 eng.Frames() 的消费权活过下一次 establishment —— 两个
+// frameLoop 平分入向帧，旧的往已失效的 TUN fd 写（EIO）得丢 ≈ 50%。
+type Session struct {
+	Listener *sing_tun.Listener
+
+	closeOnce sync.Once
+	stopDP    func() // 阻塞到数据面停稳
+}
+
+// Address 转发到 sing_tun listener（TUN 内部地址字符串）。
+func (s *Session) Address() string { return s.Listener.Address() }
+
+// Close 关 listener（sing_tun 那端）并同步停数据面（含 ZT engine）。
+func (s *Session) Close() error {
+	s.closeOnce.Do(func() {
+		if s.Listener != nil {
+			_ = s.Listener.Close()
+		}
+		if s.stopDP != nil {
+			s.stopDP()
+		}
+	})
+	return nil
+}
+
+func Start(fd int, stack string, address, dns string, protect func(int) bool) *Session {
 	var prefix4 []netip.Prefix
 	var prefix6 []netip.Prefix
 	tunStack, ok := constant.StackTypeMapping[strings.ToLower(stack)]
@@ -79,18 +114,27 @@ func Start(fd int, stack string, address, dns string, protect func(int) bool) *s
 			log.Infoln("TUN: ZeroTier disabled by config — stopped the leftover engine")
 		}
 	} else if cfg.Enabled() {
-		// P0-3: FlClash 的 TUN 拆除是异步的——handleStopTun 关闭 sing_tun
-		// listener 后，flowRouter 的 mihomoLoop 才从 goroutine 里触发
-		// eng.Stop()。若新 StartEngine 抢先执行，会幂等拿到 RUNNING 的旧
-		// engine，随后旧 flowRouter 的 shutdown 把它停掉，新 flowRouter
-		// 就挂在一个已停止的 engine 上。先同步等旧 engine 彻底释放。
-		// 超时（3s）后若 engine 仍 RUNNING，StartEngine 按幂等语义返回它。
-		zerotier.WaitEngineStopped(3 * time.Second)
-		if eng, err := zerotier.StartEngine(*cfg, protect, home); err != nil {
+		// P0-3 + #113 生命周期：
+		// 旧 flow router 已由 handleStopTun → Session.Close 同步停掉（不等 fd 报错）。
+		// 这里再等一次 engine 槽位释放只是兜底；**超时不能静默继续** —— 往一个
+		// RUNNING 的 engine 上再挂一个 flow router 就是双帧消费者的成因。
+		if !zerotier.WaitEngineStopped(3 * time.Second) {
+			zerotier.Warnf("[TUN] WaitEngineStopped(3s) timeout — forcing stop of the leftover engine")
+			zerotier.StopActiveEngine()
+		}
+		if !zerotier.WaitEngineStopped(3 * time.Second) {
+			zerotier.Warnf("[TUN] engine still RUNNING after stop — refusing to attach a second flow router (ZT data plane skipped)")
+		} else if eng, err := zerotier.StartEngine(*cfg, protect, home); err != nil {
 			log.Warnln("TUN zerotier engine:", err)
 		} else if fr, err := newFlowRouter(fd, eng, tunIPv4); err != nil {
 			log.Warnln("TUN flow router:", err)
-			eng.Stop()
+			zerotier.Warnf("[TUN] flow router create failed: %v", err)
+			if !errors.Is(err, zerotier.ErrFramesConsumerBusy) {
+				// 创建失败（socketpair 等）→ 停掉刚起的 engine，不留空转引擎。
+				// 消费权被占是另一回事：那说明还有旧消费者握着这个 engine，
+				// 绝不能把它手里的 engine 停掉，也不能再挂第二个。
+				eng.Stop()
+			}
 		} else {
 			dp = fr
 			mihomoFd = fr.mihomoFd
@@ -126,12 +170,18 @@ func Start(fd int, stack string, address, dns string, protect func(int) bool) *s
 		log.Errorln("TUN:", err)
 		// sing_tun 尚未接管 mihomoFd（New 失败），必须显式关闭，否则泄漏。
 		_ = unix.Close(mihomoFd)
-		dp.shutdown()
+		if dp != nil {
+			dp.shutdown()
+		}
 		return nil
 	}
 
 	// sing_tun 启动成功后，真实 TUN fd 归数据面所有；
-	// listener.Close() 会关闭 socketpair 的 mihomo 端，数据面随即自清理。
-
-	return listener
+	// listener.Close() 会关闭 socketpair 的 mihomo 端，数据面由 Session.Close
+	// 同步停稳（不再靠「关对端让 loop 自己报错」）。
+	stopDP := func() {}
+	if dp != nil {
+		stopDP = dp.shutdown
+	}
+	return &Session{Listener: listener, stopDP: stopDP}
 }
