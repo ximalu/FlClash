@@ -12,6 +12,7 @@ export 'disabled_mask.dart';
 export 'dismissible.dart';
 export 'donut_chart.dart';
 export 'effect.dart';
+export 'effect_badge.dart';
 export 'fade_box.dart';
 export 'float_layout.dart';
 export 'focus.dart';

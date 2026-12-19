@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -6,10 +7,12 @@ import 'package:fl_clash/providers/log_library.dart';
 import 'package:fl_clash/providers/network.dart';
 import 'package:fl_clash/providers/zt_logs.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/hotkey.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' show dirname, join;
 
 class CloseConnectionsItem extends ConsumerWidget {
   const CloseConnectionsItem({super.key});
@@ -258,25 +261,29 @@ class LogLibraryItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
     final state = ref.watch(logLibraryProvider);
     final limitBytes = state.limitBytes > 0
         ? state.limitBytes
         : state.budgetMiB << 20;
     final subtitle = StringBuffer(
-      '已用 ${_size(state.usedBytes)} / 上限 ${_size(limitBytes)}',
+      appLocalizations.logCapacityUsage(
+        _size(state.usedBytes),
+        _size(limitBytes),
+      ),
     );
     final coverage = state.coverageLabel;
     if (coverage != null) {
-      subtitle.write(' · 覆盖 $coverage');
+      subtitle.write(' · ${appLocalizations.logCapacityCoverage(coverage)}');
     }
     if (state.exceeded) {
-      subtitle.write(' · 超出上限：下次归档会删最旧日包');
+      subtitle.write(' · ${appLocalizations.logCapacityExceeded}');
     }
     if (state.error != null) {
-      subtitle.write(' · 统计暂不可用');
+      subtitle.write(' · ${appLocalizations.logCapacityUnavailable}');
     }
     return ListItem(
-      title: const Text('日志容量'),
+      title: Text(appLocalizations.logCapacity),
       subtitle: Text(subtitle.toString()),
       trailing: Text('${state.budgetMiB} MB'),
       onTap: () => _showBudgetDialog(context, ref),
@@ -293,44 +300,45 @@ class LogLibraryItem extends ConsumerWidget {
     final saved = await showDialog<int>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: const Text('日志容量上限'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${logBudgetStepsMiB[index]} MB',
-                style: Theme.of(ctx).textTheme.headlineSmall,
+        builder: (ctx, setState) {
+          final appLocalizations = ctx.appLocalizations;
+          return AlertDialog(
+            title: Text(appLocalizations.logCapacityLimit),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${logBudgetStepsMiB[index]} MB',
+                  style: Theme.of(ctx).textTheme.headlineSmall,
+                ),
+                Slider(
+                  value: index.toDouble(),
+                  min: 0,
+                  max: (logBudgetStepsMiB.length - 1).toDouble(),
+                  divisions: logBudgetStepsMiB.length - 1,
+                  label: '${logBudgetStepsMiB[index]} MB',
+                  onChanged: (value) => setState(() => index = value.round()),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  appLocalizations.logCapacityLimitDesc,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(appLocalizations.cancel),
               ),
-              Slider(
-                value: index.toDouble(),
-                min: 0,
-                max: (logBudgetStepsMiB.length - 1).toDouble(),
-                divisions: logBudgetStepsMiB.length - 1,
-                label: '${logBudgetStepsMiB[index]} MB',
-                onChanged: (value) => setState(() => index = value.round()),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                '容量是唯一会删数据的原因：超出上限时删最旧的日包（先删最旧整天，'
-                '不按天数硬删）。改了立刻保存，但当前已打开的网络仍按旧上限，'
-                '下次连接 VPN 才生效。',
-                style: TextStyle(fontSize: 12),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, index),
+                child: Text(appLocalizations.save),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, index),
-              child: const Text('保存'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
     if (saved == null || !context.mounted) return;
@@ -338,7 +346,7 @@ class LogLibraryItem extends ConsumerWidget {
       logBudgetStepsMiB[saved],
     );
     if (!context.mounted) return;
-    context.showNotifier('已保存：下次连接 VPN 生效');
+    context.showNotifier(context.appLocalizations.savedNextVpnStart);
   }
 }
 
@@ -350,12 +358,11 @@ class LogAutoUploadItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
     final enabled = ref.watch(logAutoUploadProvider);
     return ListItem.toggle(
-      title: const Text('自动上传日志'),
-      subtitle: const Text(
-        '默认关闭。开启且已绑定 WebDAV 时，每天把上一整天的日包自动上传（失败 30 分钟后重试）',
-      ),
+      title: Text(appLocalizations.logAutoUpload),
+      subtitle: Text(appLocalizations.logAutoUploadDesc),
       value: enabled,
       onChanged: (value) => ref
           .read(logAutoUploadProvider.notifier)
@@ -374,13 +381,11 @@ class LogVerbosityItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
     final level = ref.watch(logVerbosityProvider);
     return ListItem.toggle(
-      title: const Text('详细日志'),
-      subtitle: const Text(
-        '默认关闭。开启后额外记录每一条发送失败（端点 + errno），用于回答“为什么失败”；'
-        '占用会更大。下次连接 VPN 生效。',
-      ),
+      title: Text(appLocalizations.logVerbosity),
+      subtitle: Text(appLocalizations.logVerbosityDesc),
       value: level == 'detail',
       onChanged: (value) => ref
           .read(logVerbosityProvider.notifier)
@@ -419,8 +424,8 @@ class ExportCrashLogItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     return ListItem(
-      title: const Text('导出崩溃日志'),
-      subtitle: const Text('查看/复制本地崩溃日志，便于反馈问题'),
+      title: Text(appLocalizations.exportCrashLog),
+      subtitle: Text(appLocalizations.exportCrashLogDesc),
       onTap: () async {
         final crashFiles = await system.listCrashFiles();
         final logPath = await system.logDirPath();
@@ -429,23 +434,31 @@ class ExportCrashLogItem extends ConsumerWidget {
           showDialog<void>(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: const Text('崩溃日志'),
+              title: Text(appLocalizations.crashLog),
               content: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('位置: $logPath'),
-                    const SizedBox(height: 8),
-                    Text('崩溃文件: ${crashFiles.isEmpty ? "无" : crashFiles.join("\n")}'),
+                    Text(appLocalizations.crashLogLocation(logPath)),
                     const SizedBox(height: 8),
                     Text(
-                      '日志长度: ${logText.length} 字符',
+                      appLocalizations.crashLogFiles(
+                        crashFiles.isEmpty
+                            ? appLocalizations.none
+                            : crashFiles.join('\n'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      appLocalizations.crashLogLength(logText.length),
                       style: const TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      logText.length > 2000 ? '${logText.substring(0, 2000)}...' : logText,
+                      logText.length > 2000
+                          ? '${logText.substring(0, 2000)}...'
+                          : logText,
                       style: const TextStyle(fontSize: 11),
                     ),
                   ],
@@ -459,11 +472,13 @@ class ExportCrashLogItem extends ConsumerWidget {
                     Clipboard.setData(data);
                     Navigator.of(ctx).pop();
                     globalState.showMessage(
-                      title: '已复制',
-                      message: TextSpan(text: '崩溃日志已复制到剪贴板（${logText.length} 字符）'),
+                      title: appLocalizations.copied,
+                      message: TextSpan(
+                        text: appLocalizations.crashLogCopied(logText.length),
+                      ),
                     );
                   },
-                  child: const Text('复制全部'),
+                  child: Text(appLocalizations.copyAll),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
@@ -506,40 +521,85 @@ class ApplicationSettingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> items = [
-      const MinimizeItem(),
-      if (system.isDesktop) ...[
-        const AutoLaunchItem(),
-        const SilentLaunchItem(),
-      ],
-      const NetworkStartupItem(),
-      if (system.isAndroid) ...[
-        const HiddenItem(),
-      ],
-      const AnimateTabItem(),
-      const OpenLogsItem(),
-      const ZeroTierLogItem(),
-      if (system.isAndroid) const LogLibraryItem(),
-      if (system.isAndroid) const LogAutoUploadItem(),
-      if (system.isAndroid) const LogVerbosityItem(),
-      const CloseConnectionsItem(),
-      const UsageItem(),
-      if (system.isAndroid) const CrashlyticsItem(),
-      if (system.isAndroid) const ExportCrashLogItem(),
-      const AutoCheckUpdateItem(),
+    final appLocalizations = context.appLocalizations;
+    final items = <Widget>[
+      ...generateSection(
+        title: appLocalizations.appBehaviorStartExit,
+        isFirst: true,
+        items: [
+          const MinimizeItem(),
+          if (system.isDesktop) ...[
+            const AutoLaunchItem(),
+            const SilentLaunchItem(),
+          ],
+          const NetworkStartupItem(),
+          if (system.isAndroid) const HiddenItem(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.appBehaviorInterface,
+        items: const [
+          AnimateTabItem(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.appBehaviorConnection,
+        items: const [
+          CloseConnectionsItem(),
+          UsageItem(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.appBehaviorMaintenance,
+        items: const [
+          AutoCheckUpdateItem(),
+        ],
+      ),
+      if (system.isDesktop)
+        ...generateSection(
+          title: appLocalizations.appBehaviorDesktop,
+          items: [
+            const _HotkeyItem(),
+            if (system.isWindows) const _LoopbackItem(),
+          ],
+        ),
     ];
     return BaseScaffold(
-      title: context.appLocalizations.application,
-      body: ListView.separated(
-        itemBuilder: (_, index) {
-          final item = items[index];
-          return item;
-        },
-        separatorBuilder: (_, _) {
-          return const Divider(height: 0);
-        },
-        itemCount: items.length,
-      ),
+      title: appLocalizations.appBehavior,
+      body: generateListView(items),
+    );
+  }
+}
+
+class _HotkeyItem extends StatelessWidget {
+  const _HotkeyItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const Icon(Icons.keyboard),
+      title: Text(context.appLocalizations.hotkeyManagement),
+      subtitle: Text(context.appLocalizations.hotkeyManagementDesc),
+      widget: const HotKeyView(),
+    );
+  }
+}
+
+class _LoopbackItem extends StatelessWidget {
+  const _LoopbackItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem(
+      leading: const Icon(Icons.lock),
+      title: Text(context.appLocalizations.loopback),
+      subtitle: Text(context.appLocalizations.loopbackDesc),
+      onTap: () {
+        windows?.runas(
+          '"${join(dirname(Platform.resolvedExecutable), "EnableLoopback.exe")}"',
+          '',
+        );
+      },
     );
   }
 }

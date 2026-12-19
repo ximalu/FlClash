@@ -1,6 +1,7 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/views/config/general.dart' as general;
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -598,70 +599,68 @@ class DomainItem extends ConsumerWidget {
   }
 }
 
-class DnsOptions extends StatelessWidget {
-  const DnsOptions({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return Column(
-      children: generateSection(
-        title: appLocalizations.options,
-        items: [
-          const StatusItem(),
-          const ListenItem(),
-          const UseHostsItem(),
-          const UseSystemHostsItem(),
-          const IPv6Item(),
-          const RespectRulesItem(),
-          const PreferH3Item(),
-          const DnsModeItem(),
-          const FakeIpRangeItem(),
-          const FakeIpFilterItem(),
-          const DefaultNameserverItem(),
-          const NameserverPolicyItem(),
-          const NameserverItem(),
-          const FallbackItem(),
-          const ProxyServerNameserverItem(),
-        ],
-      ),
-    );
-  }
-}
-
-class FallbackFilterOptions extends StatelessWidget {
-  const FallbackFilterOptions({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return Column(
-      children: generateSection(
-        title: appLocalizations.fallbackFilter,
-        items: [
-          const GeoipItem(),
-          const GeoipCodeItem(),
-          const GeositeItem(),
-          const IpcidrItem(),
-          const DomainItem(),
-        ],
-      ),
-    );
-  }
-}
-
-const dnsItems = <Widget>[
-  OverrideItem(),
-  DnsGuardItem(),
-  DnsOptions(),
-  FallbackFilterOptions(),
-];
-
 class DnsListView extends ConsumerWidget {
   const DnsListView({super.key});
 
   @override
   Widget build(BuildContext context, ref) {
-    return generateListView(dnsItems);
+    final appLocalizations = context.appLocalizations;
+    return generateListView([
+      ...generateSection(
+        title: appLocalizations.dnsSectionSwitch,
+        isFirst: true,
+        items: const [
+          OverrideItem(),
+          DnsGuardItem(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.dnsSectionBasics,
+        items: const [
+          StatusItem(),
+          ListenItem(),
+          RespectRulesItem(),
+          PreferH3Item(),
+          IPv6Item(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.dnsSectionMode,
+        items: const [
+          DnsModeItem(),
+          FakeIpRangeItem(),
+          FakeIpFilterItem(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.dnsSectionServers,
+        items: const [
+          DefaultNameserverItem(),
+          NameserverPolicyItem(),
+          NameserverItem(),
+          FallbackItem(),
+          ProxyServerNameserverItem(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.fallbackFilter,
+        items: const [
+          GeoipItem(),
+          GeoipCodeItem(),
+          GeositeItem(),
+          IpcidrItem(),
+          DomainItem(),
+        ],
+      ),
+      ...generateSection(
+        title: appLocalizations.dnsSectionHosts,
+        items: const [
+          UseHostsItem(),
+          UseSystemHostsItem(),
+          general.HostsItem(),
+          general.AppendSystemDNSItem(),
+        ],
+      ),
+    ]);
   }
 }

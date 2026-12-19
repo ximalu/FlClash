@@ -456,7 +456,9 @@ class _ExitCard extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: 6, right: 8),
                 child: Text(
                   // 运行中改的只是「下次启动」的偏好，本次运行不受影响。
-                  vpnOff ? l10n.networkIntentKept : '改动在下次启动 VPN 时生效',
+                  vpnOff
+                      ? l10n.networkIntentKept
+                      : l10n.networkChangeTakesEffectNextStart,
                   style: textTheme.bodySmall?.copyWith(color: scheme.outline),
                 ),
               ),
@@ -465,7 +467,7 @@ class _ExitCard extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: 6, right: 8),
                 child: Text(
                   // A3：失败原因不再只藏在诊断里（完整原文仍进诊断）。
-                  '启动失败：${state.lastError}',
+                  l10n.networkStartFailedWithError(state.lastError!),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.bodySmall?.copyWith(color: scheme.error),

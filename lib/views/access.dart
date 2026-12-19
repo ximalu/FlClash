@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+enum _SaveChoice { cancel, discard, save }
+
 class AccessView extends ConsumerStatefulWidget {
   const AccessView({super.key});
 
@@ -20,10 +22,12 @@ class AccessView extends ConsumerStatefulWidget {
 
 class _AccessViewState extends ConsumerState<AccessView> {
   final GlobalKey<CommonScaffoldState> _scaffoldKey = GlobalKey();
+  final TextEditingController _searchController = TextEditingController();
   late ScrollController _controller;
   List<String>? _pinedList;
   bool _isInit = false;
   AccessControlMode? _lastMode;
+  String _query = '';
 
   final _completer = Completer();
 
@@ -43,45 +47,9 @@ class _AccessViewState extends ConsumerState<AccessView> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _controller.dispose();
     super.dispose();
-  }
-
-  Widget _buildSelectedAllButton({
-    required bool isSelectedAll,
-    required List<String> allValueList,
-  }) {
-    void onPressed() {
-      ref.read(accessControlStateProvider.notifier).update((state) {
-        final newSet = Set<String>.from(state.currentList);
-        final isSelectedAll = newSet.containsAll(allValueList);
-        if (isSelectedAll) {
-          newSet.removeAll(allValueList);
-        } else {
-          newSet.addAll(allValueList);
-        }
-        return state.copyWithNewList(newSet.toList());
-      });
-    }
-
-    final appLocalizations = context.appLocalizations;
-    return FadeRotationScaleBox(
-      alignment: Alignment.centerRight,
-      child: isSelectedAll
-          ? FloatingActionButton.extended(
-              key: const ValueKey(true),
-              onPressed: onPressed,
-              label: Text(appLocalizations.cancelSelectAll),
-              icon: const Icon(Icons.deselect),
-            )
-          : FloatingActionButton.extended(
-              key: const ValueKey(false),
-              tooltip: appLocalizations.selectAll,
-              onPressed: onPressed,
-              label: Text(appLocalizations.selectAll),
-              icon: const Icon(Icons.select_all),
-            ),
-    );
   }
 
   Future<void> _intelligentSelected() async {
@@ -118,7 +86,7 @@ class _AccessViewState extends ConsumerState<AccessView> {
         final appLocalizations = context.appLocalizations;
         return AdaptiveSheetScaffold(
           body: const AccessControlPanel(),
-          title: appLocalizations.accessControlSettings,
+          title: appLocalizations.sortAndSource,
         );
       },
     );
@@ -138,22 +106,73 @@ class _AccessViewState extends ConsumerState<AccessView> {
     });
   }
 
-  void _handleSearch() {
-    _scaffoldKey.currentState?.handleToSearch();
+  Future<void> _handleSetMode(AccessControlMode mode) async {
+    final current = ref.read(accessControlStateProvider);
+    if (current.mode == mode) {
+      return;
+    }
+    final appLocalizations = context.appLocalizations;
+    final targetCount = switch (mode) {
+      AccessControlMode.acceptSelected => current.acceptList.length,
+      AccessControlMode.rejectSelected => current.rejectList.length,
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          mode == AccessControlMode.acceptSelected
+              ? appLocalizations.accessControlSwitchWhitelistTitle
+              : appLocalizations.accessControlSwitchBlacklistTitle,
+        ),
+        content: Text(
+          appLocalizations.accessControlSwitchModeBody(targetCount),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(appLocalizations.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(appLocalizations.confirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    ref
+        .read(accessControlStateProvider.notifier)
+        .update((state) => state.copyWith(mode: mode));
   }
 
-  Future<void> _handleBack() async {
-    final appLocalizations = context.appLocalizations;
-    final res = await globalState.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(text: appLocalizations.saveChanges),
-    );
-    if (res == true) {
-      _handleSave();
-    }
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+  void _handleSelectAll(List<String> viewPackageNames) {
+    ref.read(accessControlStateProvider.notifier).update((state) {
+      final newSet = Set<String>.from(state.currentList)
+        ..addAll(viewPackageNames);
+      return state.copyWithNewList(newSet.toList());
+    });
+  }
+
+  void _handleInvert(List<String> viewPackageNames) {
+    ref.read(accessControlStateProvider.notifier).update((state) {
+      final newSet = Set<String>.from(state.currentList);
+      for (final packageName in viewPackageNames) {
+        newSet.addOrRemove(packageName);
+      }
+      return state.copyWithNewList(newSet.toList());
+    });
+  }
+
+  void _handleClear(List<String> viewPackageNames) {
+    final removeSet = viewPackageNames.toSet();
+    ref.read(accessControlStateProvider.notifier).update((state) {
+      final newList = state.currentList
+          .where((item) => !removeSet.contains(item))
+          .toList();
+      return state.copyWithNewList(newList);
+    });
   }
 
   AccessControlProps _getRealAccessControlProps(
@@ -191,37 +210,47 @@ class _AccessViewState extends ConsumerState<AccessView> {
         );
   }
 
-  Widget _buildConfirm() {
-    return Consumer(
-      builder: (_, ref, child) {
-        final accessControl = ref.watch(accessControlStateProvider);
-        final noSave = ref.watch(
-          vpnSettingProvider.select((state) {
-            final current = _getRealAccessControlProps(
-              state.accessControlProps,
-            );
-            final origin = _getRealAccessControlProps(accessControl);
-            return current == origin;
-          }),
-        );
-        if (noSave) {
-          return const SizedBox();
-        }
-        return child!;
-      },
-      child: CommonPopScope(
-        onPop: (_) {
-          _handleBack();
-          return false;
-        },
-        child: CommonMinFilledButtonTheme(
-          child: FilledButton.tonal(
-            onPressed: _handleSave,
-            child: Text(context.appLocalizations.save),
+  bool _isDirty(AccessControlProps saved, AccessControlProps draft) {
+    return _getRealAccessControlProps(saved) !=
+        _getRealAccessControlProps(draft);
+  }
+
+  Future<bool> _handlePop() async {
+    final accessControl = ref.read(accessControlStateProvider);
+    final saved = ref.read(vpnSettingProvider).accessControlProps;
+    if (!_isDirty(saved, accessControl)) {
+      return true;
+    }
+    final appLocalizations = context.appLocalizations;
+    final choice = await showDialog<_SaveChoice>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(appLocalizations.tip),
+        content: Text(appLocalizations.saveChanges),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, _SaveChoice.cancel),
+            child: Text(appLocalizations.cancel),
           ),
-        ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, _SaveChoice.discard),
+            child: Text(appLocalizations.discard),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, _SaveChoice.save),
+            child: Text(appLocalizations.save),
+          ),
+        ],
       ),
     );
+    if (choice == _SaveChoice.save) {
+      _handleSave();
+      return true;
+    }
+    if (choice == _SaveChoice.discard) {
+      return true;
+    }
+    return false;
   }
 
   Future<void> _exportToClipboard() async {
@@ -245,10 +274,9 @@ class _AccessViewState extends ConsumerState<AccessView> {
     });
   }
 
-  List<Widget> _buildActions(BuildContext context, {required bool enable}) {
+  List<Widget> _buildActions(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     return [
-      _buildConfirm(),
       CommonPopupBox(
         targetBuilder: (open) {
           return IconButton(
@@ -261,47 +289,202 @@ class _AccessViewState extends ConsumerState<AccessView> {
         popup: CommonPopupMenu(
           items: [
             PopupMenuItemData(
-              icon: Icons.swap_horiz,
-              label: enable
-                  ? appLocalizations.turnOff
-                  : appLocalizations.turnOn,
-              onPressed: _handleToggle,
-            ),
-            PopupMenuItemData(
-              icon: Icons.search,
-              label: appLocalizations.search,
-              onPressed: _handleSearch,
-            ),
-            PopupMenuItemData(
               icon: Icons.tune,
-              label: appLocalizations.settings,
+              label: appLocalizations.sortAndSource,
               onPressed: _handleToSetting,
             ),
             PopupMenuItemData(
-              icon: Icons.emergency_outlined,
-              label: appLocalizations.action,
-              subItems: [
-                PopupMenuItemData(
-                  icon: Icons.auto_awesome,
-                  label: appLocalizations.intelligentSelected,
-                  onPressed: _intelligentSelected,
-                ),
-                PopupMenuItemData(
-                  icon: Icons.content_copy,
-                  label: appLocalizations.clipboardExport,
-                  onPressed: _exportToClipboard,
-                ),
-                PopupMenuItemData(
-                  icon: Icons.paste,
-                  label: appLocalizations.clipboardImport,
-                  onPressed: _importFormClipboard,
-                ),
-              ],
+              icon: Icons.paste,
+              label: appLocalizations.clipboardImport,
+              onPressed: _importFormClipboard,
+            ),
+            PopupMenuItemData(
+              icon: Icons.content_copy,
+              label: appLocalizations.clipboardExport,
+              onPressed: _exportToClipboard,
             ),
           ],
         ),
       ),
     ];
+  }
+
+  Widget _buildStateCard(
+    BuildContext context, {
+    required AccessControlProps accessControl,
+    required bool dirty,
+  }) {
+    final appLocalizations = context.appLocalizations;
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final isWhitelist = accessControl.mode == AccessControlMode.acceptSelected;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    appLocalizations.accessControl,
+                    style: textTheme.titleMedium,
+                  ),
+                ),
+                Switch(value: accessControl.enable, onChanged: (_) => _handleToggle()),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    appLocalizations.mode,
+                    style: textTheme.labelLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      ChoiceChip(
+                        label: Text(appLocalizations.whitelistMode),
+                        selected: isWhitelist,
+                        onSelected: (_) {
+                          _handleSetMode(AccessControlMode.acceptSelected);
+                        },
+                      ),
+                      ChoiceChip(
+                        label: Text(appLocalizations.blacklistMode),
+                        selected: !isWhitelist,
+                        onSelected: (_) {
+                          _handleSetMode(AccessControlMode.rejectSelected);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isWhitelist
+                        ? appLocalizations.accessControlAllowDesc
+                        : appLocalizations.accessControlNotAllowDesc,
+                    style: textTheme.bodySmall?.copyWith(color: scheme.outline),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          appLocalizations.accessControlSelectedCount(
+                            accessControl.currentList.length,
+                          ),
+                          style: textTheme.bodyMedium,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        dirty
+                            ? appLocalizations.statusUnsaved
+                            : appLocalizations.statusSaved,
+                        style: textTheme.labelMedium?.copyWith(
+                          color: dirty ? scheme.error : scheme.outline,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonal(
+                        onPressed: dirty ? _handleSave : null,
+                        child: Text(appLocalizations.save),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildToolbar(BuildContext context, {required bool enable}) {
+    final appLocalizations = context.appLocalizations;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() {
+                  _query = value;
+                });
+              },
+              decoration: InputDecoration(
+                hintText: appLocalizations.search,
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonalIcon(
+            onPressed: enable ? _intelligentSelected : null,
+            icon: const Icon(Icons.auto_awesome, size: 18),
+            label: Text(appLocalizations.intelligentSelected),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBatchBar(
+    BuildContext context, {
+    required List<String> viewPackageNames,
+    required bool dirty,
+    required bool enable,
+  }) {
+    final appLocalizations = context.appLocalizations;
+    return IgnorePointer(
+      ignoring: !enable,
+      child: Opacity(
+        opacity: enable ? 1 : 0.5,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton(
+                onPressed: () => _handleSelectAll(viewPackageNames),
+                child: Text(appLocalizations.selectAll),
+              ),
+              OutlinedButton(
+                onPressed: () => _handleInvert(viewPackageNames),
+                child: Text(appLocalizations.selectInvert),
+              ),
+              OutlinedButton(
+                onPressed: () => _handleClear(viewPackageNames),
+                child: Text(appLocalizations.clearSelection),
+              ),
+              FilledButton.tonal(
+                onPressed: dirty ? _handleSave : null,
+                child: Text(appLocalizations.save),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildContent({
@@ -340,50 +523,14 @@ class _AccessViewState extends ConsumerState<AccessView> {
     );
   }
 
-  Widget _buildBannerBar(AccessControlMode mode, int count) {
-    final appLocalizations = context.appLocalizations;
-    final describe = mode == AccessControlMode.acceptSelected
-        ? appLocalizations.accessControlAllowDesc
-        : appLocalizations.accessControlNotAllowDesc;
-    final textStyle = context.textTheme.labelLarge?.copyWith(
-      color: context.colorScheme.onPrimary,
-    );
-    return MaterialBanner(
-      content: Text(describe),
-      actions: [
-        Card.filled(
-          color: context.colorScheme.primary,
-          elevation: 0,
-          shape: RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(appLocalizations.selected, style: textStyle),
-                const SizedBox(width: 4),
-                Flexible(child: Text('$count', style: textStyle)),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _onSearch(String value) {
-    ref.read(queryProvider(QueryTag.access).notifier).value = value;
-    _pinedList = null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(loadingProvider(LoadingTag.access));
-    final query = ref.watch(queryProvider(QueryTag.access));
     final packages = ref.watch(packagesProvider);
     final accessControl = ref.watch(accessControlStateProvider);
+    final savedProps = ref.watch(
+      vpnSettingProvider.select((state) => state.accessControlProps),
+    );
     if (_isInit) {
       if (_lastMode != accessControl.mode) {
         _lastMode = accessControl.mode;
@@ -392,6 +539,7 @@ class _AccessViewState extends ConsumerState<AccessView> {
         _pinedList ??= accessControl.currentList;
       }
     }
+    final normalizedQuery = _query.trim().toLowerCase();
     final viewPackages = packages
         .getViewList(
           pinedList: _pinedList ?? [],
@@ -401,39 +549,50 @@ class _AccessViewState extends ConsumerState<AccessView> {
         )
         .where(
           (package) =>
-              package.label.toLowerCase().contains(query) ||
-              package.packageName.contains(query),
+              package.label.toLowerCase().contains(normalizedQuery) ||
+              package.packageName.toLowerCase().contains(normalizedQuery),
         )
         .toList();
-    final mode = accessControl.mode;
     final currentList = accessControl.currentList;
     final viewPackageNameList = viewPackages.map((e) => e.packageName).toList();
     final valueList = currentList.intersection(viewPackageNameList);
-    return CommonScaffold(
-      key: _scaffoldKey,
-      isLoading: isLoading,
-      searchState: AppBarSearchState(onSearch: _onSearch, autoAddSearch: false),
-      title: context.appLocalizations.appAccessControl,
-      actions: _buildActions(context, enable: accessControl.enable),
-      body: DisabledMask(
-        status: !accessControl.enable,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final dirty = _isInit && _isDirty(savedProps, accessControl);
+    return CommonPopScope(
+      onPop: (_) => _handlePop(),
+      child: CommonScaffold(
+        key: _scaffoldKey,
+        isLoading: isLoading,
+        title: context.appLocalizations.appAccessControl,
+        actions: _buildActions(context),
+        body: Column(
           children: [
-            _buildBannerBar(mode, valueList.length),
-            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: _buildStateCard(
+                context,
+                accessControl: accessControl,
+                dirty: dirty,
+              ),
+            ),
+            _buildToolbar(context, enable: accessControl.enable),
+            if (valueList.isNotEmpty)
+              _buildBatchBar(
+                context,
+                viewPackageNames: viewPackageNameList,
+                dirty: dirty,
+                enable: accessControl.enable,
+              ),
             Expanded(
-              child: _buildContent(
-                packages: viewPackages,
-                valueList: valueList,
+              child: DisabledMask(
+                status: !accessControl.enable,
+                child: _buildContent(
+                  packages: viewPackages,
+                  valueList: valueList,
+                ),
               ),
             ),
           ],
         ),
-      ),
-      floatingActionButton: _buildSelectedAllButton(
-        isSelectedAll: valueList.length == viewPackageNameList.length,
-        allValueList: viewPackageNameList,
       ),
     );
   }
@@ -497,21 +656,6 @@ class AccessControlPanel extends ConsumerStatefulWidget {
 }
 
 class _AccessControlPanelState extends ConsumerState<AccessControlPanel> {
-  IconData _getIconWithAccessControlMode(AccessControlMode mode) {
-    return switch (mode) {
-      AccessControlMode.acceptSelected => Icons.adjust_outlined,
-      AccessControlMode.rejectSelected => Icons.block_outlined,
-    };
-  }
-
-  String _getTextWithAccessControlMode(AccessControlMode mode) {
-    final appLocalizations = context.appLocalizations;
-    return switch (mode) {
-      AccessControlMode.acceptSelected => appLocalizations.whitelistMode,
-      AccessControlMode.rejectSelected => appLocalizations.blacklistMode,
-    };
-  }
-
   String _getTextWithAccessSortType(AccessSortType type) {
     final appLocalizations = context.appLocalizations;
     return switch (type) {
@@ -529,48 +673,10 @@ class _AccessControlPanelState extends ConsumerState<AccessControlPanel> {
     };
   }
 
-  List<Widget> _buildModeSetting() {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      isFirst: true,
-      title: appLocalizations.mode,
-      items: [
-        SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          child: Consumer(
-            builder: (_, ref, _) {
-              final accessControlMode = ref.watch(
-                accessControlStateProvider.select((state) => state.mode),
-              );
-              return Wrap(
-                spacing: 16,
-                children: [
-                  for (final item in AccessControlMode.values)
-                    SettingInfoCard(
-                      Info(
-                        label: _getTextWithAccessControlMode(item),
-                        iconData: _getIconWithAccessControlMode(item),
-                      ),
-                      isSelected: accessControlMode == item,
-                      onPressed: () {
-                        ref
-                            .read(accessControlStateProvider.notifier)
-                            .update((state) => state.copyWith(mode: item));
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
   List<Widget> _buildSortSetting() {
     final appLocalizations = context.appLocalizations;
     return generateSection(
+      isFirst: true,
       title: appLocalizations.sort,
       items: [
         SingleChildScrollView(
@@ -669,7 +775,6 @@ class _AccessControlPanelState extends ConsumerState<AccessControlPanel> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ..._buildModeSetting(),
             ..._buildSortSetting(),
             ..._buildSourceSetting(),
           ],

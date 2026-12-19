@@ -29,43 +29,50 @@ class UiLayoutView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
     final state = ref.watch(uiSchemaProvider).value;
     final presets = state?.presets ?? const <UiPresetEntry>[];
     return CommonScaffold(
-      title: 'UI 布局',
+      title: appLocalizations.uiLayout,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
           generateSectionV2(
-            title: '当前',
+            title: appLocalizations.uiLayoutCurrent,
             items: [
               ListItem(
-                title: Text('当前 UI：${state?.activeName ?? '…'}'),
+                title: Text(
+                  appLocalizations.uiLayoutCurrentName(
+                    state?.activeName ?? '…',
+                  ),
+                ),
                 subtitle: Text(
                   state == null
-                      ? '加载中…'
+                      ? appLocalizations.uiLayoutLoading
                       : (state.custom
-                            ? '自定义预设（点下方任意一项切换）'
-                            : '内置默认布局'),
+                            ? appLocalizations.uiLayoutCustomPreset
+                            : appLocalizations.uiLayoutBuiltinDefault),
                 ),
                 minVerticalPadding: 12,
               ),
               if (state?.error != null)
                 ListItem(
-                  title: const Text('上次读取失败，已回落默认布局'),
+                  title: Text(appLocalizations.uiLayoutLoadFailed),
                   subtitle: Text(state!.error!),
                   minVerticalPadding: 12,
                 ),
               if ((state?.warnings ?? const []).isNotEmpty)
                 ListItem(
-                  title: Text('已跳过 ${state!.warnings.length} 项'),
+                  title: Text(
+                    appLocalizations.uiLayoutSkipped(state!.warnings.length),
+                  ),
                   subtitle: Text(state.warnings.take(6).join('；')),
                   minVerticalPadding: 12,
                 ),
             ],
           ),
           generateSectionV2(
-            title: '布局列表',
+            title: appLocalizations.uiLayoutPresetList,
             items: [
               for (final preset in presets)
                 ListItem(
@@ -80,9 +87,14 @@ class UiLayoutView extends ConsumerWidget {
                   title: Text(preset.name),
                   subtitle: Text(
                     [
-                      if (preset.builtin) '内置' else '导入',
-                      if (preset.name == kDefaultPresetName) '不可删除',
-                      if (preset.name == state?.activeName) '使用中',
+                      if (preset.builtin)
+                        appLocalizations.uiLayoutPresetBuiltin
+                      else
+                        appLocalizations.uiLayoutPresetImported,
+                      if (preset.name == kDefaultPresetName)
+                        appLocalizations.uiLayoutPresetUndeletable,
+                      if (preset.name == state?.activeName)
+                        appLocalizations.uiLayoutPresetInUse,
                     ].join(' · '),
                   ),
                   minVerticalPadding: 12,
@@ -90,7 +102,7 @@ class UiLayoutView extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        tooltip: '复制 JSON',
+                        tooltip: appLocalizations.uiLayoutCopyJson,
                         icon: const Icon(Icons.copy_all_outlined, size: 20),
                         onPressed: () async {
                           final text = await ref
@@ -98,13 +110,15 @@ class UiLayoutView extends ConsumerWidget {
                               .exportPreset(preset.name);
                           await Clipboard.setData(ClipboardData(text: text));
                           if (context.mounted) {
-                            context.showNotifier('已复制 ${preset.name}');
+                            context.showNotifier(
+                              appLocalizations.uiLayoutCopied(preset.name),
+                            );
                           }
                         },
                       ),
                       if (preset.name != kDefaultPresetName)
                         IconButton(
-                          tooltip: '删除',
+                          tooltip: appLocalizations.delete,
                           icon: const Icon(Icons.delete_outline, size: 20),
                           onPressed: () => _delete(context, ref, preset.name),
                         ),
@@ -115,34 +129,34 @@ class UiLayoutView extends ConsumerWidget {
             ],
           ),
           generateSectionV2(
-            title: '导入为新预设',
+            title: appLocalizations.uiLayoutImportNew,
             items: [
               ListItem(
-                title: const Text('从文件'),
-                subtitle: const Text('选一个 .json'),
+                title: Text(appLocalizations.uiLayoutFromFile),
+                subtitle: Text(appLocalizations.uiLayoutFromFileDesc),
                 minVerticalPadding: 12,
                 onTap: () => _importFile(context, ref),
               ),
               ListItem(
-                title: const Text('从 URL'),
+                title: Text(appLocalizations.uiLayoutFromUrl),
                 subtitle: const Text(_defaultUrl),
                 minVerticalPadding: 12,
                 onTap: () => _importUrl(context, ref),
               ),
               ListItem(
-                title: const Text('从剪贴板'),
-                subtitle: const Text('把 JSON 粘贴进来'),
+                title: Text(appLocalizations.uiLayoutFromClipboard),
+                subtitle: Text(appLocalizations.uiLayoutFromClipboardDesc),
                 minVerticalPadding: 12,
                 onTap: () => _importClipboard(context, ref),
               ),
             ],
           ),
           generateSectionV2(
-            title: '其它',
+            title: appLocalizations.uiLayoutOther,
             items: [
               ListItem(
-                title: const Text('恢复默认'),
-                subtitle: const Text('应用「默认风格」'),
+                title: Text(appLocalizations.uiLayoutRestoreDefault),
+                subtitle: Text(appLocalizations.uiLayoutRestoreDefaultDesc),
                 minVerticalPadding: 12,
                 onTap: () => _apply(context, ref, kDefaultPresetName),
               ),
@@ -154,11 +168,16 @@ class UiLayoutView extends ConsumerWidget {
   }
 
   Future<void> _apply(BuildContext context, WidgetRef ref, String name) async {
+    final appLocalizations = context.appLocalizations;
     final error = await ref.read(uiSchemaProvider.notifier).applyPreset(name);
     if (!context.mounted) {
       return;
     }
-    context.showNotifier(error == null ? '已应用 $name' : '应用失败：$error');
+    context.showNotifier(
+      error == null
+          ? appLocalizations.uiLayoutApplied(name)
+          : appLocalizations.uiLayoutApplyFailed(error),
+    );
   }
 
   Future<void> _delete(
@@ -166,19 +185,20 @@ class UiLayoutView extends ConsumerWidget {
     WidgetRef ref,
     String name,
   ) async {
+    final appLocalizations = context.appLocalizations;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('删除 $name？'),
-        content: const Text('只删预设文件，不影响其它设置。'),
+        title: Text(appLocalizations.uiLayoutDeleteTitle(name)),
+        content: Text(appLocalizations.uiLayoutDeleteBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: Text(appLocalizations.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('删除'),
+            child: Text(appLocalizations.delete),
           ),
         ],
       ),
@@ -188,7 +208,11 @@ class UiLayoutView extends ConsumerWidget {
     }
     final error = await ref.read(uiSchemaProvider.notifier).deletePreset(name);
     if (context.mounted) {
-      context.showNotifier(error == null ? '已删除 $name' : '删除失败：$error');
+      context.showNotifier(
+        error == null
+            ? appLocalizations.uiLayoutDeleted(name)
+            : appLocalizations.uiLayoutDeleteFailed(error),
+      );
     }
   }
 
@@ -198,6 +222,7 @@ class UiLayoutView extends ConsumerWidget {
     String text, {
     String? suggestedName,
   }) async {
+    final appLocalizations = context.appLocalizations;
     final name = await _askName(context, suggestedName);
     if (name == null || name.isEmpty) {
       return;
@@ -208,31 +233,43 @@ class UiLayoutView extends ConsumerWidget {
     if (!context.mounted) {
       return;
     }
-    context.showNotifier(error == null ? '已导入并应用 $name' : '导入失败（未应用）：$error');
+    context.showNotifier(
+      error == null
+          ? appLocalizations.uiLayoutImported(name)
+          : appLocalizations.uiLayoutImportFailed(error),
+    );
   }
 
   Future<String?> _askName(BuildContext context, String? suggested) async {
+    final appLocalizations = context.appLocalizations;
     final controller = TextEditingController(
-      text: suggested ?? '我的风格 ${DateTime.now().month}-${DateTime.now().day}',
+      text:
+          suggested ??
+          appLocalizations.uiLayoutDefaultPresetName(
+            DateTime.now().month,
+            DateTime.now().day,
+          ),
     );
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('预设名称'),
+        title: Text(appLocalizations.uiLayoutPresetName),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 40,
-          decoration: const InputDecoration(hintText: '例如：极简风格'),
+          decoration: InputDecoration(
+            hintText: appLocalizations.uiLayoutPresetNameHint,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text(appLocalizations.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('保存并应用'),
+            child: Text(appLocalizations.uiLayoutSaveAndApply),
           ),
         ],
       ),
@@ -262,17 +299,20 @@ class UiLayoutView extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        context.showNotifier('读取失败：$e');
+        context.showNotifier(
+          context.appLocalizations.uiLayoutReadFailed(e),
+        );
       }
     }
   }
 
   Future<void> _importClipboard(BuildContext context, WidgetRef ref) async {
+    final appLocalizations = context.appLocalizations;
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text;
     if (text == null || text.trim().isEmpty) {
       if (context.mounted) {
-        context.showNotifier('剪贴板是空的');
+        context.showNotifier(appLocalizations.uiLayoutClipboardEmpty);
       }
       return;
     }
@@ -282,11 +322,12 @@ class UiLayoutView extends ConsumerWidget {
   }
 
   Future<void> _importUrl(BuildContext context, WidgetRef ref) async {
+    final appLocalizations = context.appLocalizations;
     final controller = TextEditingController(text: _defaultUrl);
     final url = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('从 URL 导入'),
+        title: Text(appLocalizations.uiLayoutImportUrlTitle),
         content: TextField(
           controller: controller,
           autocorrect: false,
@@ -295,11 +336,11 @@ class UiLayoutView extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text(appLocalizations.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('下载'),
+            child: Text(appLocalizations.uiLayoutDownload),
           ),
         ],
       ),
@@ -317,7 +358,7 @@ class UiLayoutView extends ConsumerWidget {
       final text = response.data;
       if (text == null || text.isEmpty) {
         if (context.mounted) {
-          context.showNotifier('URL 返回空内容');
+          context.showNotifier(appLocalizations.uiLayoutUrlEmpty);
         }
         return;
       }
@@ -327,7 +368,9 @@ class UiLayoutView extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        context.showNotifier('下载失败：$e');
+        context.showNotifier(
+          appLocalizations.uiLayoutDownloadFailed(e),
+        );
       }
     }
   }

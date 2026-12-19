@@ -1,22 +1,19 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/network_state.dart';
+import 'package:fl_clash/providers/network.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/views/logs.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-/// FlClashTier: ZeroTier 网络设置页（独立栏目）。
-///
-/// 读写 `HomeDir/zerotier.json`（Go core 在 TUN 启动时读取；改动后重启 VPN 生效）。
-///
-/// 语义（2026-12-03，A1/A2）：
-/// - `network-id` 与 `enabled` 是**两个独立字段**，由 core 的 `setZeroTierConfig`
-///   单点写入、互不覆盖：清空 ID 才会禁用；「停用」保留 ID。
-/// - 只在**失焦 / 回车**时保存。旧实现用 800 ms debounce，0.8 秒内离开页面
-///   改动会被静默丢弃（A5）。
 class ZeroTierView extends ConsumerStatefulWidget {
   const ZeroTierView({super.key});
 
@@ -30,6 +27,7 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
   String _status = '';
   String _savedNwid = '';
   bool _enabled = true;
+  Timer? _pollTimer;
 
   static final _validNWID = RegExp(r'^[0-9a-fA-F]{16}$');
 
@@ -38,10 +36,19 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
     super.initState();
     _focus.addListener(_onFocusChange);
     _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(networkStateProvider.notifier).refreshNow());
+    });
+    _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!mounted) return;
+      unawaited(ref.read(networkStateProvider.notifier).refreshNow());
+    });
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _focus.removeListener(_onFocusChange);
     _focus.dispose();
     _controller.dispose();
@@ -63,7 +70,7 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
             jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         nwid = ((json['network-id'] as String?) ?? '').trim();
         final raw = json['enabled'];
-        enabled = raw is bool ? raw : true; // 旧文件没有该字段 → 启用
+        enabled = raw is bool ? raw : true;
       }
     } catch (_) {
       // 文件缺失/损坏 → 视为未配置
@@ -71,14 +78,8 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
     _controller.text = nwid;
     _savedNwid = nwid;
     _enabled = enabled;
-    _status = _statusFor(nwid, enabled);
+    _status = '';
     if (mounted) setState(() {});
-  }
-
-  String _statusFor(String nwid, bool enabled) {
-    if (nwid.isEmpty) return '未配置：仅使用 mihomo（不组网）';
-    if (!enabled) return '已配置 $nwid，但组网已停用（ID 保留）';
-    return '已保存 $nwid，重启 VPN 后生效';
   }
 
   void _onFocusChange() {
@@ -86,101 +87,364 @@ class _ZeroTierViewState extends ConsumerState<ZeroTierView> {
   }
 
   Future<void> _save(String value) async {
+    final appLocalizations = currentAppLocalizations;
     final nwid = value.trim();
-    if (nwid == _savedNwid) return; // 没改动就不写盘
-    // 16 位十六进制；非法值拒绝写入，避免 core 解析失败后静默退回纯 mihomo。
+    if (nwid == _savedNwid) return;
     if (nwid.isNotEmpty && !_validNWID.hasMatch(nwid)) {
       setState(() {
-        _status = '无效：Network ID 必须是 16 位十六进制（当前 ${nwid.length} 位），未保存';
+        _status = appLocalizations.zeroTierStatusInvalid(nwid.length);
       });
       return;
     }
     final ok = await coreController.setZeroTierConfig(networkId: nwid);
+    if (!mounted) return;
     if (ok) {
-      _savedNwid = nwid;
-      _status = _statusFor(nwid, _enabled);
+      setState(() {
+        _savedNwid = nwid;
+        _status = '';
+      });
+      context.showNotifier(appLocalizations.savedNextVpnStart);
+      unawaited(ref.read(networkStateProvider.notifier).refreshNow());
     } else {
-      _status = '保存失败（core 未接受），请检查 ID';
+      setState(() {
+        _status = appLocalizations.zeroTierStatusSaveFailed;
+      });
     }
-    if (mounted) setState(() {});
+  }
+
+  Future<void> _setEnabled(bool value) async {
+    await ref
+        .read(networkStateProvider.notifier)
+        .setExitEnabled(zerotier: true, enabled: value);
+    if (!mounted) return;
+    setState(() {
+      _enabled = value;
+    });
+  }
+
+  void _openRealtime() {
+    Navigator.of(context).maybePop();
+    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.network);
+  }
+
+  void _openLogs() {
+    showExtend(
+      context,
+      props: const ExtendProps(blur: false, forceFull: true),
+      builder: (_) => const LogsView(),
+    );
+  }
+
+  FeatureEffectTiming? _pendingTiming({
+    required bool vpnActive,
+    required String liveId,
+  }) {
+    if (_savedNwid.isEmpty || !_enabled) return null;
+    if (!vpnActive) return FeatureEffectTiming.nextVpnStart;
+    if (liveId.isNotEmpty && liveId != _savedNwid) {
+      return FeatureEffectTiming.restartVpn;
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
     final theme = Theme.of(context);
+    final networkState = ref.watch(networkStateProvider);
+    final liveId = networkState.networkId.trim();
+    final vpnActive =
+        networkState.vpn == VpnStatus.on ||
+        networkState.vpn == VpnStatus.connecting;
+    final enabled = _enabled && _savedNwid.isNotEmpty;
+    final pendingTiming = _pendingTiming(vpnActive: vpnActive, liveId: liveId);
     return BaseScaffold(
-      title: 'ZeroTier',
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              'ZeroTier 网络互联：配置 Network ID 后，命中 ZeroTier '
-              'Managed Routes 的流量走 ZeroTier 内网，其余流量走 mihomo。',
-              style: theme.textTheme.bodySmall,
+      title: appLocalizations.zeroTierGroup,
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(networkStateProvider.notifier).refreshNow(),
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 32),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: _ZeroTierStatusCard(
+                state: networkState,
+                savedNwid: _savedNwid,
+                enabled: enabled,
+                onEnabledChanged: _savedNwid.isEmpty ? null : _setEnabled,
+              ),
             ),
-          ),
-          ListTile(
-            title: const Text('ZeroTier Network ID'),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                Focus(
-                  focusNode: _focus,
-                  child: TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(
-                      hintText: '16 位十六进制 Network ID（留空 = 未配置）',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    style: theme.textTheme.bodyMedium,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: _save,
-                    onEditingComplete: () => _save(_controller.text),
-                    onTapOutside: (_) => _focus.unfocus(),
-                  ),
+            ListTile(
+              leading: const Icon(Icons.speed),
+              title: Text(appLocalizations.zeroTierViewRealtime),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _openRealtime,
+            ),
+            const Divider(height: 0),
+            ListTile(
+              leading: const Icon(Icons.article),
+              title: Text(appLocalizations.zeroTierViewLogs),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _openLogs,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+              child: Text(
+                appLocalizations.networkConfig,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: context.colorScheme.onSurfaceVariant,
                 ),
-                if (_status.isNotEmpty) ...[
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                appLocalizations.zeroTierIntro,
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            ListTile(
+              title: const Text('ZeroTier Network ID'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   const SizedBox(height: 4),
-                  Text(
-                    _status,
-                    style: theme.textTheme.bodySmall,
+                  Focus(
+                    focusNode: _focus,
+                    child: TextField(
+                      controller: _controller,
+                      onChanged: (_) {
+                        if (_status.isNotEmpty) {
+                          setState(() {
+                            _status = '';
+                          });
+                        }
+                      },
+                      decoration: InputDecoration(
+                        hintText: appLocalizations.zeroTierNetworkIdHint,
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                      ),
+                      style: theme.textTheme.bodyMedium,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: _save,
+                      onEditingComplete: () => _save(_controller.text),
+                      onTapOutside: (_) => _focus.unfocus(),
+                    ),
                   ),
+                  if (pendingTiming != null) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: EffectTimingBadge(timing: pendingTiming),
+                    ),
+                  ],
+                  if (_status.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _status,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: context.colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
+              ),
+            ),
+            const Divider(height: 0),
+            ExpansionTile(
+              title: Text(appLocalizations.zeroTierGuideTitle),
+              childrenPadding: const EdgeInsets.only(bottom: 12),
+              children: [
+                _StepText(appLocalizations.zeroTierStep1),
+                _StepText(appLocalizations.zeroTierStep2),
+                _StepText(appLocalizations.zeroTierStep3),
+                _StepText(appLocalizations.zeroTierStep4),
               ],
             ),
-          ),
-          const Divider(height: 0),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text(
-              '使用步骤',
-              style: theme.textTheme.titleSmall,
-            ),
-          ),
-          const _StepText(
-            '1. 先在「配置文件」页导入 Clash 配置（订阅链接/文件），'
-            '此时首页才会出现启动 VPN 的按钮。',
-          ),
-          const _StepText(
-            '2. 在本页填写 ZeroTier Network ID（可在 ZeroTier Central '
-            '创建网络后获得）。',
-          ),
-          const _StepText(
-            '3. 启动 VPN（首次会弹出系统授权），然后在 ZeroTier Central '
-            '授权本机节点。',
-          ),
-          const _StepText(
-            '4. 修改 Network ID 或在网络页启用/停用组网，都要重启 VPN 后生效；'
-            '停用组网不会清空 ID。',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+class _ZeroTierStatusCard extends StatelessWidget {
+  final NetworkState state;
+  final String savedNwid;
+  final bool enabled;
+  final ValueChanged<bool>? onEnabledChanged;
+
+  const _ZeroTierStatusCard({
+    required this.state,
+    required this.savedNwid,
+    required this.enabled,
+    required this.onEnabledChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final scheme = context.colorScheme;
+    final textTheme = context.textTheme;
+    final exit = state.zerotier;
+    final vpnActive =
+        state.vpn == VpnStatus.on || state.vpn == VpnStatus.connecting;
+    final lines = <String>[];
+    late String badge;
+    late Color tone;
+    if (savedNwid.isEmpty) {
+      badge = l10n.zeroTierUnconfigured;
+      tone = scheme.outline;
+      lines.add(l10n.zeroTierStatusUnconfigured);
+    } else if (!enabled) {
+      badge = l10n.networkNotEnabled;
+      tone = scheme.tertiary;
+      lines.add(l10n.zeroTierStatusDisabled(savedNwid));
+      lines.add(l10n.networkZtDisabledLine);
+    } else if (!vpnActive) {
+      badge = l10n.networkStopped;
+      tone = scheme.outline;
+      lines.add(l10n.zeroTierStatusWaitingVpn(savedNwid));
+    } else {
+      switch (exit.status) {
+        case ExitRunStatus.starting:
+          badge = l10n.networkStarting;
+          tone = scheme.tertiary;
+          lines.add(l10n.networkZtStarting);
+        case ExitRunStatus.notEnabled:
+          badge = l10n.networkNotEnabled;
+          tone = scheme.tertiary;
+          lines.add(l10n.networkZtDisabledLine);
+        case ExitRunStatus.error:
+          badge = l10n.networkStartFailed;
+          tone = scheme.error;
+        case ExitRunStatus.stopped:
+          badge = l10n.networkStopped;
+          tone = scheme.outline;
+        case ExitRunStatus.running:
+          final ip = state.ztIp;
+          if (state.linkHealth == LinkHealth.stalled) {
+            badge = l10n.networkLinkDown;
+            tone = scheme.error;
+            if (state.silentForMs != null && state.wireTxSinceRx != null) {
+              lines.add(
+                l10n.networkZtLinkStalled(
+                  (state.silentForMs! / 1000).round(),
+                  state.wireTxSinceRx!,
+                ),
+              );
+            }
+            if (state.selfHealCount != null &&
+                state.selfHealCount! >= state.selfHealMax) {
+              lines.add(l10n.networkZtHealExhausted);
+            }
+          } else if (state.linkHealth == LinkHealth.rebuilding &&
+              state.selfHealCount != null) {
+            badge = l10n.networkStarting;
+            tone = scheme.tertiary;
+            lines.add(
+              l10n.networkZtRebuilding(state.selfHealCount!, state.selfHealMax),
+            );
+          } else if (ip == null || ip.isEmpty) {
+            badge = l10n.networkWaitingConfig;
+            tone = scheme.tertiary;
+            final id = state.networkId.isNotEmpty
+                ? state.networkId
+                : savedNwid;
+            lines.add(l10n.networkZtWaitingIp(_shortHex(id)));
+            lines.add(l10n.networkZtWaitingHint);
+          } else {
+            badge = l10n.networkRunning;
+            tone = scheme.primary;
+          }
+          if (ip != null && ip.isNotEmpty) {
+            final node = state.nodeAddress.isEmpty ? '—' : state.nodeAddress;
+            lines.add(l10n.zeroTierNodeSummary(node, ip));
+            final id = state.networkId.isNotEmpty
+                ? state.networkId
+                : savedNwid;
+            final peers = state.peersTotal ?? state.peers?.length;
+            lines.add(l10n.zeroTierNetworkSummary(id, peers ?? '—'));
+            final trafficLine = exit.trafficLine;
+            if (trafficLine != null && trafficLine.isNotEmpty) {
+              lines.add(trafficLine);
+            }
+          }
+      }
+    }
+    final lastError = state.lastError;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.circle, size: 10, color: tone),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    badge,
+                    style: textTheme.titleMedium?.copyWith(color: tone),
+                  ),
+                ),
+              ],
+            ),
+            if (lines.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, right: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final line in lines)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          line,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.outline,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            if (lastError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 8),
+                child: Text(
+                  l10n.networkStartFailedWithError(lastError),
+                  style: textTheme.bodySmall?.copyWith(color: scheme.error),
+                ),
+              ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.zeroTierEnableLabel,
+                    style: textTheme.bodyMedium,
+                  ),
+                ),
+                Switch(
+                  value: enabled,
+                  onChanged: onEnabledChanged,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _shortHex(String value) {
+  if (value.length <= 12) return value;
+  return '${value.substring(0, 12)}…';
 }
 
 class _StepText extends StatelessWidget {
@@ -192,10 +456,7 @@ class _StepText extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 }

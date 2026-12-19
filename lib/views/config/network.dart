@@ -329,7 +329,7 @@ class NetworkListView extends StatelessWidget {
           items: [const SystemProxyItem(), const BypassDomainItem()],
         ),
       ...generateSection(
-        title: appLocalizations.options,
+        title: appLocalizations.networkSectionRouteStack,
         items: [
           if (system.isDesktop) const TUNItem(),
           if (system.isMacOS) const AutoSetSystemDnsItem(),

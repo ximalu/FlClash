@@ -21,6 +21,9 @@ import 'package:fl_clash/views/profiles/overwrite/custom/rules.dart';
 import 'package:fl_clash/views/proxies/list.dart';
 import 'package:fl_clash/views/proxies/tab.dart';
 import 'package:fl_clash/views/theme.dart';
+import 'package:fl_clash/views/tools/dns_page.dart';
+import 'package:fl_clash/views/tools/network_config.dart';
+import 'package:fl_clash/views/tools/search.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/sheet.dart';
@@ -92,9 +95,10 @@ void main() {
   final toolDestinations = <String, Type>{
     'Theme': ThemeView,
     'Backup and Restore': BackupAndRestore,
-    'Basic configuration': ConfigView,
-    'Advanced configuration': AdvancedConfigView,
-    'Application': ApplicationSettingView,
+    'Network configuration': NetworkConfigPage,
+    'DNS': DnsPage,
+    'Log center': LogsView,
+    'App behavior': ApplicationSettingView,
   };
 
   for (final entry in toolDestinations.entries) {
@@ -127,6 +131,8 @@ void main() {
         500,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
       await tester.tap(target);
       await tester.pumpAndSettle();
 
@@ -134,6 +140,148 @@ void main() {
       expect(tester.takeException(), null);
     });
   }
+
+  testWidgets('access control mode switch asks for confirmation and saves', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(_TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container
+        .read(viewSizeProvider.notifier)
+        .update((_) => const Size(1400, 1000));
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const _TestApp(child: AccessView()),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(find.text('Saved'), findsOneWidget);
+
+    await tester.tap(find.text('Whitelist mode'));
+    await tester.pumpAndSettle();
+    expect(find.text('Switch to whitelist mode?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+
+    await tester.tap(find.text('Whitelist mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets('tools search filters entries', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(_TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container
+        .read(viewSizeProvider.notifier)
+        .update((_) => const Size(1400, 1000));
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const _TestApp(child: ToolsView()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Theme'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'dns');
+    await tester.pump();
+    expect(find.text('DNS'), findsOneWidget);
+    expect(find.text('Theme'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'zzz-no-match');
+    await tester.pump();
+    expect(find.text('No matching features'), findsOneWidget);
+  });
+
+  testWidgets('settings search finds item with path and timing badge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer(
+      overrides: [profilesProvider.overrideWith(_TestProfiles.new)],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container
+        .read(viewSizeProvider.notifier)
+        .update((_) => const Size(1400, 1000));
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const _TestApp(child: ToolsView()),
+      ),
+    );
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField).first, 'test url');
+    await tester.pump();
+    expect(find.text('Test url'), findsOneWidget);
+    expect(find.textContaining('Network configuration'), findsWidgets);
+    expect(find.text('Takes effect immediately'), findsWidgets);
+
+    await tester.tap(find.text('Test url'));
+    await tester.pumpAndSettle();
+    expect(find.text('Network configuration'), findsWidgets);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('feature highlight host overlays located text', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FeatureHighlightHost(
+            highlightText: 'Locate me',
+            child: ListView(
+              children: const [
+                SizedBox(height: 400),
+                Text('Locate me'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(
+      find.byKey(const Key('feature-highlight-overlay')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 
   testWidgets('user agent dialog applies a preset', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);

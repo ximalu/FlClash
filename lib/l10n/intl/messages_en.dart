@@ -20,112 +20,180 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'en';
 
-  static String m0(count) =>
+  static String m0(count) => "${count} apps selected";
+
+  static String m1(count) =>
+      "Whitelist mode: only selected apps go through VPN. Blacklist mode: selected apps bypass VPN. The target mode currently has ${count} selected apps and takes effect as-is after switching.";
+
+  static String m2(length) => "Crash log copied to clipboard (${length} chars)";
+
+  static String m3(files) => "Crash files: ${files}";
+
+  static String m4(length) => "Log length: ${length} chars";
+
+  static String m5(path) => "Location: ${path}";
+
+  static String m6(count) =>
       "${Intl.plural(count, one: '1 day ago', other: '${count} days ago')}";
 
-  static String m1(label) =>
+  static String m7(label) =>
       "Are you sure you want to delete the selected ${label}?";
 
-  static String m2(label) =>
+  static String m8(label) =>
       "Are you sure you want to delete the current ${label}?";
 
-  static String m3(label) => "${label} details";
+  static String m9(label) => "${label} details";
 
-  static String m4(label) => "${label} cannot be empty";
+  static String m10(label) => "${label} cannot be empty";
 
-  static String m5(count) => "${count} entries";
+  static String m11(count) => "${count} entries";
 
-  static String m6(label) => "Current ${label} already exists";
+  static String m12(label) => "Current ${label} already exists";
 
-  static String m7(name) => "${name} is already up to date";
+  static String m13(name) => "${name} is already up to date";
 
-  static String m8(name) => "${name} updated";
+  static String m14(name) => "${name} updated";
 
-  static String m9(name) => "Updating ${name}...";
+  static String m15(name) => "Updating ${name}...";
 
-  static String m10(count) =>
+  static String m16(count) =>
       "${Intl.plural(count, one: '1 hour ago', other: '${count} hours ago')}";
 
-  static String m11(count) => "${count} hours";
+  static String m17(count) => "${count} hours";
 
-  static String m12(target) => "${target} is an invalid policy";
+  static String m18(target) => "${target} is an invalid policy";
 
-  static String m13(proxyName) => "${proxyName} is an invalid proxy";
+  static String m19(proxyName) => "${proxyName} is an invalid proxy";
 
-  static String m14(providerName) =>
+  static String m20(providerName) =>
       "${providerName} is an invalid proxy provider";
 
-  static String m15(subRule) => "${subRule} is an invalid SUB_RULE";
+  static String m21(subRule) => "${subRule} is an invalid SUB_RULE";
 
-  static String m16(appName) =>
+  static String m22(file, size, time) =>
+      "Last delivery: ${file} (${size}) · ${time}";
+
+  static String m23(error) => ": ${error}";
+
+  static String m24(kind, time) => "Last ${kind} failed (${time})";
+
+  static String m25(appName) =>
       "1. Open System Settings > Privacy & Security\n2. Choose Location Services\n3. Find and check ${appName} in the right list\n\nAfter completing the setup, return to the app and use it normally. Thank you for your cooperation.";
 
-  static String m17(count) =>
+  static String m26(coverage) => "Covering ${coverage}";
+
+  static String m27(used, limit) => "Used ${used} / Limit ${limit}";
+
+  static String m28(name, size) => "Handed to system share: ${name} (${size})";
+
+  static String m29(count) =>
       "${Intl.plural(count, one: '1 minute ago', other: '${count} minutes ago')}";
 
-  static String m18(count) =>
+  static String m30(count) =>
       "${Intl.plural(count, one: '1 month ago', other: '${count} months ago')}";
 
-  static String m19(a) => "${a}s ago";
+  static String m31(a) => "${a}s ago";
 
-  static String m20(a) => "mixed port ${a}";
+  static String m32(a) => "mixed port ${a}";
 
-  static String m21(a) => "${a} min (baseline reset)";
+  static String m33(a) => "${a} min (baseline reset)";
 
-  static String m22(a) => "${a} paths";
+  static String m34(a) => "${a} paths";
 
-  static String m23(a) => "last packet ${a} min ago";
+  static String m35(a) => "last packet ${a} min ago";
 
-  static String m24(a) => "${a} device peers";
+  static String m36(a) => "${a} device peers";
 
-  static String m25(a, b, c) => "${a} device peers · ${b} direct · ${c} relay";
+  static String m37(a, b, c) => "${a} device peers · ${b} direct · ${c} relay";
 
-  static String m26(a) => "${a} device peers · connection type unknown";
+  static String m38(a) => "${a} device peers · connection type unknown";
 
-  static String m27(a) => "${a}+ device peers";
+  static String m39(a) => "${a}+ device peers";
 
-  static String m28(a) => "Checked \$${a}s ago";
+  static String m40(a) => "Checked \$${a}s ago";
 
-  static String m29(a) => "Last timeout lasted \$${a}s";
+  static String m41(a) => "Last timeout lasted \$${a}s";
 
-  static String m30(a, b) => "TCP ok ${a}/${b}";
+  static String m42(a, b) => "TCP ok ${a}/${b}";
 
-  static String m31(a) => "Timed out \$${a}s";
+  static String m43(a) => "Timed out \$${a}s";
 
-  static String m32(a) => "${a} - VPN not running";
+  static String m44(a) => "${a} - VPN not running";
 
-  static String m33(a) => "${a} routes";
+  static String m45(a) => "${a} routes";
 
-  static String m34(a) => "Connected - ${a} exits enabled";
+  static String m46(a) => "Connected - ${a} exits enabled";
 
-  static String m35(a) => "Start did not take effect: ${a}";
+  static String m47(a) => "Start did not take effect: ${a}";
 
-  static String m36(a, b) =>
+  static String m48(error) => "Start failed: ${error}";
+
+  static String m49(a, b) =>
       "no inbound for ${a}s (${b} packets sent meanwhile)";
 
-  static String m37(a, b) => "RX ${a} · TX ${b}";
+  static String m50(a, b) => "RX ${a} · TX ${b}";
 
-  static String m38(a, b) =>
+  static String m51(a, b) =>
       "Rebuilding the socket automatically… (attempt ${a}/${b})";
 
-  static String m39(a) => "Joined network ${a}…, no IP assigned yet";
+  static String m52(a) => "Joined network ${a}…, no IP assigned yet";
 
-  static String m40(label) => "No ${label} yet";
+  static String m53(label) => "No ${label} yet";
 
-  static String m41(label) => "${label} must be a number";
+  static String m54(label) => "${label} must be a number";
 
-  static String m42(label) => "${label} must be between 1024 and 49151";
+  static String m55(label) => "${label} must be between 1024 and 49151";
 
-  static String m43(count) => "${count} seconds";
+  static String m56(count) => "${count} seconds";
 
-  static String m44(count) => "${count} items have been selected";
+  static String m57(count) => "${count} items have been selected";
 
-  static String m45(label) => "${label} must be a url";
+  static String m58(name) => "Applied ${name}";
 
-  static String m46(count) =>
+  static String m59(error) => "Apply failed: ${error}";
+
+  static String m60(name) => "Copied ${name}";
+
+  static String m61(name) => "Current UI: ${name}";
+
+  static String m62(month, day) => "My style ${month}-${day}";
+
+  static String m63(error) => "Delete failed: ${error}";
+
+  static String m64(name) => "Delete ${name}?";
+
+  static String m65(name) => "Deleted ${name}";
+
+  static String m66(error) => "Download failed: ${error}";
+
+  static String m67(error) => "Import failed (not applied): ${error}";
+
+  static String m68(name) => "Imported and applied ${name}";
+
+  static String m69(error) => "Read failed: ${error}";
+
+  static String m70(count) => "Skipped ${count} items";
+
+  static String m71(label) => "${label} must be a url";
+
+  static String m72(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
-  static String m47(count) => "${count} routes";
+  static String m73(id, peers) => "Network ${id} · ${peers} peers";
+
+  static String m74(node, ip) => "Node ${node} · IP ${ip}";
+
+  static String m75(count) => "${count} routes";
+
+  static String m76(id) =>
+      "Configured ${id}, but networking is disabled (ID kept)";
+
+  static String m77(length) =>
+      "Invalid: Network ID must be 16 hex characters (currently ${length}), not saved";
+
+  static String m78(id) => "Saved ${id}; takes effect after restarting VPN";
+
+  static String m79(id) => "Configured ${id} · takes effect after VPN starts";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -140,8 +208,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "accessControlNotAllowDesc": MessageLookupByLibrary.simpleMessage(
       "The selected application will be excluded from VPN",
     ),
+    "accessControlSelectedCount": m0,
     "accessControlSettings": MessageLookupByLibrary.simpleMessage(
       "Access Control Settings",
+    ),
+    "accessControlSwitchBlacklistTitle": MessageLookupByLibrary.simpleMessage(
+      "Switch to blacklist mode?",
+    ),
+    "accessControlSwitchModeBody": m1,
+    "accessControlSwitchWhitelistTitle": MessageLookupByLibrary.simpleMessage(
+      "Switch to whitelist mode?",
     ),
     "account": MessageLookupByLibrary.simpleMessage("Account"),
     "action": MessageLookupByLibrary.simpleMessage("Action"),
@@ -191,6 +267,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "appAccessControl": MessageLookupByLibrary.simpleMessage(
       "App access control",
     ),
+    "appBehavior": MessageLookupByLibrary.simpleMessage("App behavior"),
+    "appBehaviorConnection": MessageLookupByLibrary.simpleMessage(
+      "Connections & stats",
+    ),
+    "appBehaviorDesc": MessageLookupByLibrary.simpleMessage(
+      "Startup, interface, connection stats and updates",
+    ),
+    "appBehaviorDesktop": MessageLookupByLibrary.simpleMessage("Desktop only"),
+    "appBehaviorInterface": MessageLookupByLibrary.simpleMessage("Interface"),
+    "appBehaviorLogs": MessageLookupByLibrary.simpleMessage(
+      "Logs & diagnostics",
+    ),
+    "appBehaviorMaintenance": MessageLookupByLibrary.simpleMessage(
+      "Maintenance & updates",
+    ),
+    "appBehaviorStartExit": MessageLookupByLibrary.simpleMessage(
+      "Startup & exit",
+    ),
     "appendSystemDns": MessageLookupByLibrary.simpleMessage(
       "Append System DNS",
     ),
@@ -200,6 +294,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "application": MessageLookupByLibrary.simpleMessage("Application"),
     "applicationDesc": MessageLookupByLibrary.simpleMessage(
       "Modify application related settings",
+    ),
+    "archiveLogs": MessageLookupByLibrary.simpleMessage("Upload day archive"),
+    "archiveNoDays": MessageLookupByLibrary.simpleMessage(
+      "No segments available for archiving",
+    ),
+    "archiveSelectDay": MessageLookupByLibrary.simpleMessage(
+      "Pick a day to archive",
     ),
     "authorized": MessageLookupByLibrary.simpleMessage("Authorized"),
     "auto": MessageLookupByLibrary.simpleMessage("Auto"),
@@ -230,6 +331,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "autoUpdateInterval": MessageLookupByLibrary.simpleMessage(
       "Auto update interval (minutes)",
     ),
+    "autoUpload": MessageLookupByLibrary.simpleMessage("Auto upload"),
     "backup": MessageLookupByLibrary.simpleMessage("Backup"),
     "backupAndRestore": MessageLookupByLibrary.simpleMessage(
       "Backup and Restore",
@@ -269,11 +371,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "clearData": MessageLookupByLibrary.simpleMessage("Clear Data"),
     "clearLogs": MessageLookupByLibrary.simpleMessage("Clear logs"),
-    "deleteAllLogs": MessageLookupByLibrary.simpleMessage("Delete all local logs"),
-    "deleteAllLogsConfirm": MessageLookupByLibrary.simpleMessage("Deletes rolling logs, 12h segments and archives. This cannot be undone. New logs will still be written afterwards."),
-    "archiveLogs": MessageLookupByLibrary.simpleMessage("Upload day archive"),
-    "archiveSelectDay": MessageLookupByLibrary.simpleMessage("Pick a day to archive"),
-    "archiveNoDays": MessageLookupByLibrary.simpleMessage("No segments available for archiving"),
+    "clearSelection": MessageLookupByLibrary.simpleMessage("Clear"),
     "clipboardExport": MessageLookupByLibrary.simpleMessage("Export clipboard"),
     "clipboardImport": MessageLookupByLibrary.simpleMessage("Clipboard import"),
     "color": MessageLookupByLibrary.simpleMessage("Color"),
@@ -315,7 +413,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "controlGlobalAddedRules": MessageLookupByLibrary.simpleMessage(
       "Control global added rules",
     ),
+    "copied": MessageLookupByLibrary.simpleMessage("Copied"),
     "copy": MessageLookupByLibrary.simpleMessage("Copy"),
+    "copyAll": MessageLookupByLibrary.simpleMessage("Copy all"),
     "copyEnvVar": MessageLookupByLibrary.simpleMessage(
       "Copying environment variables",
     ),
@@ -328,6 +428,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "crashDetectedTip": MessageLookupByLibrary.simpleMessage(
       "The app crashed during the previous run. To prevent repeated crashes, the current profile has been cleared and automatic configuration setup was skipped.",
     ),
+    "crashDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Crash diagnostics",
+    ),
+    "crashDiagnosticsDesc": MessageLookupByLibrary.simpleMessage(
+      "Crash reporting switch and crash log export",
+    ),
+    "crashLog": MessageLookupByLibrary.simpleMessage("Crash log"),
+    "crashLogCopied": m2,
+    "crashLogFiles": m3,
+    "crashLogLength": m4,
+    "crashLogLocation": m5,
     "crashTest": MessageLookupByLibrary.simpleMessage("Crash test"),
     "crashlytics": MessageLookupByLibrary.simpleMessage("Crash Analysis"),
     "crashlyticsTip": MessageLookupByLibrary.simpleMessage(
@@ -349,7 +460,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "dataCollectionTip": MessageLookupByLibrary.simpleMessage(
       "Data Collection Notice",
     ),
-    "daysAgo": m0,
+    "dayArchiveUpload": MessageLookupByLibrary.simpleMessage(
+      "Day archive upload",
+    ),
+    "daysAgo": m6,
     "defaultNameserver": MessageLookupByLibrary.simpleMessage(
       "Default nameserver",
     ),
@@ -360,8 +474,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("Delay"),
     "delayTest": MessageLookupByLibrary.simpleMessage("Delay Test"),
     "delete": MessageLookupByLibrary.simpleMessage("Delete"),
-    "deleteMultipTip": m1,
-    "deleteTip": m2,
+    "deleteAllLogs": MessageLookupByLibrary.simpleMessage(
+      "Delete all local logs",
+    ),
+    "deleteAllLogsConfirm": MessageLookupByLibrary.simpleMessage(
+      "Deletes rolling logs, 12h segments and archives. This cannot be undone. New logs will still be written afterwards.",
+    ),
+    "deleteMultipTip": m7,
+    "deleteTip": m8,
     "desc": MessageLookupByLibrary.simpleMessage(
       "A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.",
     ),
@@ -372,7 +492,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "destinationIPASN": MessageLookupByLibrary.simpleMessage(
       "Destination IPASN",
     ),
-    "details": m3,
+    "details": m9,
     "detectionTip": MessageLookupByLibrary.simpleMessage(
       "Relying on third-party api is for reference only",
     ),
@@ -382,6 +502,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "direct": MessageLookupByLibrary.simpleMessage("Direct"),
     "disableUDP": MessageLookupByLibrary.simpleMessage("Disable UDP"),
+    "discard": MessageLookupByLibrary.simpleMessage("Discard"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("Disclaimer"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
       "This software is only used for non-commercial purposes such as learning exchanges and scientific research. It is strictly prohibited to use this software for commercial purposes. Any commercial activity, if any, has nothing to do with this software.",
@@ -393,12 +514,25 @@ class MessageLookup extends MessageLookupByLibrary {
     "dnsDesc": MessageLookupByLibrary.simpleMessage(
       "Update DNS related settings",
     ),
+    "dnsEntryDesc": MessageLookupByLibrary.simpleMessage(
+      "Domain resolution, servers and split rules",
+    ),
     "dnsGuard": MessageLookupByLibrary.simpleMessage("DNS Guard"),
     "dnsGuardDesc": MessageLookupByLibrary.simpleMessage(
       "Resolve only known-foreign domains overseas, everything else domestically (overrides the profile DNS when on) (turn off to respect the profile as-is)",
     ),
     "dnsHijacking": MessageLookupByLibrary.simpleMessage("DNS hijacking"),
     "dnsMode": MessageLookupByLibrary.simpleMessage("DNS mode"),
+    "dnsSectionBasics": MessageLookupByLibrary.simpleMessage("Basic behavior"),
+    "dnsSectionHosts": MessageLookupByLibrary.simpleMessage(
+      "Hosts & system DNS",
+    ),
+    "dnsSectionMode": MessageLookupByLibrary.simpleMessage("Mode"),
+    "dnsSectionServers": MessageLookupByLibrary.simpleMessage("Servers"),
+    "dnsSectionSwitch": MessageLookupByLibrary.simpleMessage(
+      "Switches & policy",
+    ),
+    "dnsTitle": MessageLookupByLibrary.simpleMessage("DNS"),
     "doYouWantToPass": MessageLookupByLibrary.simpleMessage(
       "Do you want to pass",
     ),
@@ -412,10 +546,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "editProxyGroup": MessageLookupByLibrary.simpleMessage("Edit proxy group"),
     "editRule": MessageLookupByLibrary.simpleMessage("Edit rule"),
     "editSsid": MessageLookupByLibrary.simpleMessage("Edit SSID"),
-    "emptyTip": m4,
+    "effectHotReload": MessageLookupByLibrary.simpleMessage(
+      "Takes effect immediately",
+    ),
+    "effectNextProfileApply": MessageLookupByLibrary.simpleMessage(
+      "Takes effect after applying the profile or restarting VPN",
+    ),
+    "effectNextVpnStart": MessageLookupByLibrary.simpleMessage(
+      "Takes effect next VPN connection",
+    ),
+    "effectRestartVpn": MessageLookupByLibrary.simpleMessage(
+      "Takes effect after restarting VPN",
+    ),
+    "emptyTip": m10,
     "en": MessageLookupByLibrary.simpleMessage("English"),
     "entries": MessageLookupByLibrary.simpleMessage(" entries"),
-    "entriesCount": m5,
+    "entriesCount": m11,
     "exclude": MessageLookupByLibrary.simpleMessage("Hidden from recent tasks"),
     "excludeDesc": MessageLookupByLibrary.simpleMessage(
       "When the app is in the background, the app is hidden from the recent task",
@@ -428,13 +574,18 @@ class MessageLookup extends MessageLookupByLibrary {
       "When connected to an excluded SSID Wi-Fi, the app running state will be automatically switched.",
     ),
     "excludeType": MessageLookupByLibrary.simpleMessage("Exclude type"),
-    "existsTip": m6,
+    "existsTip": m12,
     "exit": MessageLookupByLibrary.simpleMessage("Exit"),
     "expand": MessageLookupByLibrary.simpleMessage("Standard"),
     "expectedStatus": MessageLookupByLibrary.simpleMessage("Expected status"),
+    "exportCrashLog": MessageLookupByLibrary.simpleMessage("Export crash log"),
+    "exportCrashLogDesc": MessageLookupByLibrary.simpleMessage(
+      "View/copy local crash logs for reporting issues",
+    ),
     "exportFile": MessageLookupByLibrary.simpleMessage("Export file"),
     "exportLogs": MessageLookupByLibrary.simpleMessage("Export logs"),
     "exportSuccess": MessageLookupByLibrary.simpleMessage("Export Success"),
+    "exportText": MessageLookupByLibrary.simpleMessage("Export"),
     "expressiveScheme": MessageLookupByLibrary.simpleMessage("Expressive"),
     "externalController": MessageLookupByLibrary.simpleMessage(
       "ExternalController",
@@ -476,9 +627,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "geoOptions": MessageLookupByLibrary.simpleMessage("Geo Options"),
     "geoResources": MessageLookupByLibrary.simpleMessage("Geo Resources"),
-    "geoSkipped": m7,
-    "geoUpdated": m8,
-    "geoUpdating": m9,
+    "geoSkipped": m13,
+    "geoUpdated": m14,
+    "geoUpdating": m15,
     "geodataLoader": MessageLookupByLibrary.simpleMessage(
       "Geo Low Memory Mode",
     ),
@@ -509,8 +660,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Use keyboard to control applications",
     ),
     "hours": MessageLookupByLibrary.simpleMessage("hours"),
-    "hoursAgo": m10,
-    "hoursCount": m11,
+    "hoursAgo": m16,
+    "hoursCount": m17,
     "icon": MessageLookupByLibrary.simpleMessage("Icon"),
     "iconRecords": MessageLookupByLibrary.simpleMessage("Icon records"),
     "iconStyle": MessageLookupByLibrary.simpleMessage("Icon style"),
@@ -554,10 +705,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "invalidBackupFile": MessageLookupByLibrary.simpleMessage(
       "Invalid backup file",
     ),
-    "invalidPolicy": m12,
-    "invalidProxy": m13,
-    "invalidProxyProvider": m14,
-    "invalidSubRule": m15,
+    "invalidPolicy": m18,
+    "invalidProxy": m19,
+    "invalidProxyProvider": m20,
+    "invalidSubRule": m21,
     "ipcidr": MessageLookupByLibrary.simpleMessage("Ipcidr"),
     "ipv6Desc": MessageLookupByLibrary.simpleMessage(
       "When turned on it will be able to receive IPv6 traffic",
@@ -572,6 +723,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "key": MessageLookupByLibrary.simpleMessage("Key"),
     "language": MessageLookupByLibrary.simpleMessage("Language"),
+    "lastDelivery": m22,
+    "lastDeliveryError": m23,
+    "lastDeliveryFailed": m24,
     "layout": MessageLookupByLibrary.simpleMessage("Layout"),
     "light": MessageLookupByLibrary.simpleMessage("Light"),
     "list": MessageLookupByLibrary.simpleMessage("List"),
@@ -591,17 +745,53 @@ class MessageLookup extends MessageLookupByLibrary {
     "locationPermissionDesc": MessageLookupByLibrary.simpleMessage(
       "According to system requirements, obtaining the Wi-Fi name requires you to grant location permission.",
     ),
-    "locationPermissionGuide": m16,
+    "locationPermissionGuide": m25,
     "locationPermissionRequired": MessageLookupByLibrary.simpleMessage(
       "Location Permission Required",
     ),
     "log": MessageLookupByLibrary.simpleMessage("Log"),
+    "logAutoUpload": MessageLookupByLibrary.simpleMessage("Auto-upload logs"),
+    "logAutoUploadDesc": MessageLookupByLibrary.simpleMessage(
+      "Off by default. When enabled and WebDAV is bound, uploads the previous day\'s archive daily (retries after 30 minutes on failure).",
+    ),
+    "logCapacity": MessageLookupByLibrary.simpleMessage("Log storage"),
+    "logCapacityCoverage": m26,
+    "logCapacityExceeded": MessageLookupByLibrary.simpleMessage(
+      "Over limit: the oldest day archive will be deleted on next archive",
+    ),
+    "logCapacityLimit": MessageLookupByLibrary.simpleMessage(
+      "Log storage limit",
+    ),
+    "logCapacityLimitDesc": MessageLookupByLibrary.simpleMessage(
+      "Capacity is the only reason data gets deleted: when over the limit, the oldest day archives are removed (whole oldest days first, not by hard day count). Saved immediately, but the currently open network keeps the old limit until the next VPN connection.",
+    ),
+    "logCapacityUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Stats unavailable",
+    ),
+    "logCapacityUsage": m27,
+    "logDeleteAllConfirmDetail": MessageLookupByLibrary.simpleMessage(
+      "Will delete:\n· Rolling logs (zt-events.log and .1 history)\n· 12-hour segments (logs/live)\n· Day archives (logs/archive)\n· Export packages (logs/export)\n\nCannot be undone. Export cursor is reset too; new logs will still be recorded afterwards.",
+    ),
     "logLevel": MessageLookupByLibrary.simpleMessage("LogLevel"),
+    "logSectionCapacityUpload": MessageLookupByLibrary.simpleMessage(
+      "Storage & upload",
+    ),
+    "logSectionCapture": MessageLookupByLibrary.simpleMessage("Capture"),
+    "logSettings": MessageLookupByLibrary.simpleMessage("Log settings"),
+    "logSharedToSystem": m28,
+    "logVerbosity": MessageLookupByLibrary.simpleMessage("Verbose logs"),
+    "logVerbosityDesc": MessageLookupByLibrary.simpleMessage(
+      "Off by default. When enabled, records every send failure (endpoint + errno) to answer \"why did it fail\"; uses more space. Takes effect next VPN connection.",
+    ),
     "logcat": MessageLookupByLibrary.simpleMessage("Logcat"),
     "logcatDesc": MessageLookupByLibrary.simpleMessage(
-      "Disabling will hide the log entry",
+      "Disables log capture (the log center stays accessible)",
     ),
     "logs": MessageLookupByLibrary.simpleMessage("Logs"),
+    "logsCenter": MessageLookupByLibrary.simpleMessage("Log center"),
+    "logsCenterDesc": MessageLookupByLibrary.simpleMessage(
+      "View, export and upload logs; capture, storage and verbosity",
+    ),
     "logsDesc": MessageLookupByLibrary.simpleMessage("Log capture records"),
     "logsTest": MessageLookupByLibrary.simpleMessage("Logs test"),
     "loopback": MessageLookupByLibrary.simpleMessage("Loopback unlock tool"),
@@ -621,11 +811,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "Modify the default system exit event",
     ),
-    "minutesAgo": m17,
+    "minutesAgo": m29,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Mixed Port"),
     "mode": MessageLookupByLibrary.simpleMessage("Mode"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("Monochrome"),
-    "monthsAgo": m18,
+    "monthsAgo": m30,
     "more": MessageLookupByLibrary.simpleMessage("More"),
     "name": MessageLookupByLibrary.simpleMessage("Name"),
     "nameserver": MessageLookupByLibrary.simpleMessage("Nameserver"),
@@ -641,7 +831,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "network": MessageLookupByLibrary.simpleMessage("Network"),
     "networkAddProbe": MessageLookupByLibrary.simpleMessage("Add probe target"),
     "networkAppVersion": MessageLookupByLibrary.simpleMessage("App version"),
-    "networkCheckedAgo": m19,
+    "networkChangeTakesEffectNextStart": MessageLookupByLibrary.simpleMessage(
+      "Changes take effect the next time the VPN starts",
+    ),
+    "networkCheckedAgo": m31,
+    "networkConfig": MessageLookupByLibrary.simpleMessage(
+      "Network configuration",
+    ),
+    "networkConfigDesc": MessageLookupByLibrary.simpleMessage(
+      "VPN, routing, ports, connection behavior and resources",
+    ),
     "networkDesc": MessageLookupByLibrary.simpleMessage(
       "Modify network-related settings",
     ),
@@ -666,7 +865,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkManagedRoutes": MessageLookupByLibrary.simpleMessage(
       "Managed routes",
     ),
-    "networkMixedPort": m20,
+    "networkMixedPort": m32,
     "networkNoExitEnabled": MessageLookupByLibrary.simpleMessage(
       "Enable at least one exit before turning on the VPN",
     ),
@@ -679,18 +878,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkObservationGap": MessageLookupByLibrary.simpleMessage(
       "Observation gap",
     ),
-    "networkObservationGapValue": m21,
-    "networkPeerPaths": m22,
-    "networkPeerStale": m23,
+    "networkObservationGapValue": m33,
+    "networkPeerPaths": m34,
+    "networkPeerStale": m35,
     "networkPeers": MessageLookupByLibrary.simpleMessage("Peers"),
-    "networkPeersDevices": m24,
+    "networkPeersDevices": m36,
     "networkPeersEmptyDetail": MessageLookupByLibrary.simpleMessage(
       "No peers (ZeroTier peers are lazy; an idle network has no entries)",
     ),
-    "networkPeersSummary": m25,
-    "networkPeersSummaryUnknown": m26,
-    "networkPeersTruncated": m27,
-    "networkProbeAgoSeconds": m28,
+    "networkPeersSummary": m37,
+    "networkPeersSummaryUnknown": m38,
+    "networkPeersTruncated": m39,
+    "networkProbeAgoSeconds": m40,
     "networkProbeHint": MessageLookupByLibrary.simpleMessage(
       "Add an address to see whether it is reachable from this device.",
     ),
@@ -700,10 +899,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkProbeIpOnly": MessageLookupByLibrary.simpleMessage(
       "IP addresses only (no DNS lookup)",
     ),
-    "networkProbeLastOutage": m29,
+    "networkProbeLastOutage": m41,
     "networkProbeOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "networkProbeRate": m30,
-    "networkProbeTimedOutFor": m31,
+    "networkProbeRate": m42,
+    "networkProbeTimedOutFor": m43,
     "networkProbeTimeout": MessageLookupByLibrary.simpleMessage("Timeout"),
     "networkProbeZtNotRunning": MessageLookupByLibrary.simpleMessage(
       "Networking is not running · not probed",
@@ -722,7 +921,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkProxyLifecycleNote": MessageLookupByLibrary.simpleMessage(
       "Requires core lifecycle rework",
     ),
-    "networkReasonVpnOff": m32,
+    "networkReasonVpnOff": m44,
     "networkRecoveryFailed": MessageLookupByLibrary.simpleMessage(
       "Active check failed",
     ),
@@ -740,11 +939,32 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "networkRelay": MessageLookupByLibrary.simpleMessage("Relay"),
     "networkRetest": MessageLookupByLibrary.simpleMessage("Re-test"),
-    "networkRouteCount": m33,
+    "networkRouteCount": m45,
     "networkRunning": MessageLookupByLibrary.simpleMessage("Running"),
+    "networkSectionConnection": MessageLookupByLibrary.simpleMessage(
+      "Connection behavior",
+    ),
+    "networkSectionControl": MessageLookupByLibrary.simpleMessage(
+      "Control interface",
+    ),
+    "networkSectionData": MessageLookupByLibrary.simpleMessage(
+      "Data & resources",
+    ),
+    "networkSectionIdentity": MessageLookupByLibrary.simpleMessage(
+      "Identity & protocol",
+    ),
+    "networkSectionLocalPorts": MessageLookupByLibrary.simpleMessage(
+      "Local ports",
+    ),
+    "networkSectionProxy": MessageLookupByLibrary.simpleMessage(
+      "Capture & proxy",
+    ),
+    "networkSectionRouteStack": MessageLookupByLibrary.simpleMessage(
+      "Routing & stack",
+    ),
     "networkSelfHeal": MessageLookupByLibrary.simpleMessage("Self-heal"),
-    "networkServiceConnected": m34,
-    "networkServiceNotEffective": m35,
+    "networkServiceConnected": m46,
+    "networkServiceNotEffective": m47,
     "networkServiceNotEffectiveNoReason": MessageLookupByLibrary.simpleMessage(
       "retry or check the logs",
     ),
@@ -754,6 +974,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkSocketGen": MessageLookupByLibrary.simpleMessage("Socket gen"),
     "networkSpeed": MessageLookupByLibrary.simpleMessage("Network speed"),
     "networkStartFailed": MessageLookupByLibrary.simpleMessage("Start failed"),
+    "networkStartFailedWithError": m48,
     "networkStarting": MessageLookupByLibrary.simpleMessage("Starting"),
     "networkStopped": MessageLookupByLibrary.simpleMessage("Stopped"),
     "networkType": MessageLookupByLibrary.simpleMessage("Network type"),
@@ -777,16 +998,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "networkZtHealExhausted": MessageLookupByLibrary.simpleMessage(
       "Self-heal attempts exhausted — turn the VPN off and on again",
     ),
-    "networkZtLinkStalled": m36,
-    "networkZtRates": m37,
-    "networkZtRebuilding": m38,
+    "networkZtLinkStalled": m49,
+    "networkZtRates": m50,
+    "networkZtRebuilding": m51,
     "networkZtStarting": MessageLookupByLibrary.simpleMessage(
       "Connecting to the network…",
     ),
     "networkZtWaitingHint": MessageLookupByLibrary.simpleMessage(
       "If this lasts more than a minute, check in ZeroTier Central that this node is authorized",
     ),
-    "networkZtWaitingIp": m39,
+    "networkZtWaitingIp": m52,
     "neutralScheme": MessageLookupByLibrary.simpleMessage("Neutral"),
     "noData": MessageLookupByLibrary.simpleMessage("No data"),
     "noHotKey": MessageLookupByLibrary.simpleMessage("No HotKey"),
@@ -808,8 +1029,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "No profile, Please add a profile",
     ),
-    "nullTip": m40,
-    "numberTip": m41,
+    "nullTip": m53,
+    "numberTip": m54,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -858,7 +1079,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Please enter a different port",
     ),
-    "portTip": m42,
+    "portTip": m55,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Prioritize the use of DOH\'s http/3",
     ),
@@ -992,6 +1213,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Override",
     ),
     "restoreSuccess": MessageLookupByLibrary.simpleMessage("Restore success"),
+    "retry": MessageLookupByLibrary.simpleMessage("Retry"),
     "routeAddress": MessageLookupByLibrary.simpleMessage("Route address"),
     "routeAddressDesc": MessageLookupByLibrary.simpleMessage(
       "Config listen route address",
@@ -1105,18 +1327,32 @@ class MessageLookup extends MessageLookupByLibrary {
     "ruleProviders": MessageLookupByLibrary.simpleMessage("Rule providers"),
     "ruleSet": MessageLookupByLibrary.simpleMessage("Rule set"),
     "ruleTarget": MessageLookupByLibrary.simpleMessage("Rule target"),
+    "rulesAndScripts": MessageLookupByLibrary.simpleMessage("Routing & rules"),
+    "rulesAndScriptsDesc": MessageLookupByLibrary.simpleMessage(
+      "Added rules and scripts",
+    ),
     "save": MessageLookupByLibrary.simpleMessage("Save"),
     "saveChanges": MessageLookupByLibrary.simpleMessage(
       "Do you want to save the changes?",
+    ),
+    "savedNextVpnStart": MessageLookupByLibrary.simpleMessage(
+      "Saved. Takes effect next time VPN connects.",
     ),
     "script": MessageLookupByLibrary.simpleMessage("Script"),
     "scriptModeDesc": MessageLookupByLibrary.simpleMessage(
       "Script mode, use external extension scripts, provide one-click override configuration capability",
     ),
     "search": MessageLookupByLibrary.simpleMessage("Search"),
+    "searchNoResults": MessageLookupByLibrary.simpleMessage(
+      "No matching features",
+    ),
+    "searchToolsHint": MessageLookupByLibrary.simpleMessage(
+      "Search features and settings",
+    ),
     "seconds": MessageLookupByLibrary.simpleMessage("Seconds"),
-    "secondsCount": m43,
+    "secondsCount": m56,
     "selectAll": MessageLookupByLibrary.simpleMessage("Select all"),
+    "selectInvert": MessageLookupByLibrary.simpleMessage("Invert"),
     "selectProxies": MessageLookupByLibrary.simpleMessage("Select proxies"),
     "selectProxyProviders": MessageLookupByLibrary.simpleMessage(
       "Select proxy providers",
@@ -1131,8 +1367,13 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please select sub rule",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m44,
+    "selectedCountTitle": m57,
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
+    "share": MessageLookupByLibrary.simpleMessage("Share"),
+    "shareLogsTitle": MessageLookupByLibrary.simpleMessage("Share logs"),
+    "shareSheetNotStarted": MessageLookupByLibrary.simpleMessage(
+      "Share sheet did not open",
+    ),
     "show": MessageLookupByLibrary.simpleMessage("Show"),
     "shrink": MessageLookupByLibrary.simpleMessage("Shrink"),
     "silentLaunch": MessageLookupByLibrary.simpleMessage("SilentLaunch"),
@@ -1142,6 +1383,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "size": MessageLookupByLibrary.simpleMessage("Size"),
     "socksPort": MessageLookupByLibrary.simpleMessage("Socks Port"),
     "sort": MessageLookupByLibrary.simpleMessage("Sort"),
+    "sortAndSource": MessageLookupByLibrary.simpleMessage("Sort & source"),
     "source": MessageLookupByLibrary.simpleMessage("Source"),
     "sourceIp": MessageLookupByLibrary.simpleMessage("Source IP"),
     "specialProxy": MessageLookupByLibrary.simpleMessage("Special proxy"),
@@ -1169,6 +1411,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "statusDesc": MessageLookupByLibrary.simpleMessage(
       "System DNS will be used when turned off",
     ),
+    "statusSaved": MessageLookupByLibrary.simpleMessage("Saved"),
+    "statusUnsaved": MessageLookupByLibrary.simpleMessage("Unsaved"),
     "stop": MessageLookupByLibrary.simpleMessage("Stop"),
     "stopVpn": MessageLookupByLibrary.simpleMessage("Stopping VPN..."),
     "style": MessageLookupByLibrary.simpleMessage("Style"),
@@ -1213,6 +1457,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "toggle": MessageLookupByLibrary.simpleMessage("Toggle"),
     "tonalSpotScheme": MessageLookupByLibrary.simpleMessage("TonalSpot"),
     "tools": MessageLookupByLibrary.simpleMessage("Tools"),
+    "toolsGroupAppearance": MessageLookupByLibrary.simpleMessage(
+      "Appearance & layout",
+    ),
+    "toolsGroupDataBackup": MessageLookupByLibrary.simpleMessage(
+      "Data & backup",
+    ),
+    "toolsGroupDiagnostics": MessageLookupByLibrary.simpleMessage(
+      "Records & diagnostics",
+    ),
+    "toolsGroupNetwork": MessageLookupByLibrary.simpleMessage(
+      "Network & connectivity",
+    ),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy Port"),
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Traffic usage"),
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
@@ -1221,6 +1477,83 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("Turn Off"),
     "turnOn": MessageLookupByLibrary.simpleMessage("Turn On"),
+    "uiLayout": MessageLookupByLibrary.simpleMessage("UI Layout"),
+    "uiLayoutApplied": m58,
+    "uiLayoutApplyFailed": m59,
+    "uiLayoutBuiltinDefault": MessageLookupByLibrary.simpleMessage(
+      "Built-in default layout",
+    ),
+    "uiLayoutClipboardEmpty": MessageLookupByLibrary.simpleMessage(
+      "Clipboard is empty",
+    ),
+    "uiLayoutCopied": m60,
+    "uiLayoutCopyJson": MessageLookupByLibrary.simpleMessage("Copy JSON"),
+    "uiLayoutCurrent": MessageLookupByLibrary.simpleMessage("Current"),
+    "uiLayoutCurrentName": m61,
+    "uiLayoutCustomPreset": MessageLookupByLibrary.simpleMessage(
+      "Custom preset (tap any preset below to switch)",
+    ),
+    "uiLayoutDefaultPresetName": m62,
+    "uiLayoutDeleteBody": MessageLookupByLibrary.simpleMessage(
+      "Only the preset file is deleted; other settings are unaffected.",
+    ),
+    "uiLayoutDeleteFailed": m63,
+    "uiLayoutDeleteTitle": m64,
+    "uiLayoutDeleted": m65,
+    "uiLayoutDownload": MessageLookupByLibrary.simpleMessage("Download"),
+    "uiLayoutDownloadFailed": m66,
+    "uiLayoutEntryDesc": MessageLookupByLibrary.simpleMessage(
+      "Import ui.json to change the layout without reinstalling",
+    ),
+    "uiLayoutFromClipboard": MessageLookupByLibrary.simpleMessage(
+      "From clipboard",
+    ),
+    "uiLayoutFromClipboardDesc": MessageLookupByLibrary.simpleMessage(
+      "Paste the JSON here",
+    ),
+    "uiLayoutFromFile": MessageLookupByLibrary.simpleMessage("From file"),
+    "uiLayoutFromFileDesc": MessageLookupByLibrary.simpleMessage(
+      "Pick a .json file",
+    ),
+    "uiLayoutFromUrl": MessageLookupByLibrary.simpleMessage("From URL"),
+    "uiLayoutImportFailed": m67,
+    "uiLayoutImportNew": MessageLookupByLibrary.simpleMessage(
+      "Import as new preset",
+    ),
+    "uiLayoutImportUrlTitle": MessageLookupByLibrary.simpleMessage(
+      "Import from URL",
+    ),
+    "uiLayoutImported": m68,
+    "uiLayoutLoadFailed": MessageLookupByLibrary.simpleMessage(
+      "Last read failed; fell back to default layout",
+    ),
+    "uiLayoutLoading": MessageLookupByLibrary.simpleMessage("Loading…"),
+    "uiLayoutOther": MessageLookupByLibrary.simpleMessage("Other"),
+    "uiLayoutPresetBuiltin": MessageLookupByLibrary.simpleMessage("Built-in"),
+    "uiLayoutPresetImported": MessageLookupByLibrary.simpleMessage("Imported"),
+    "uiLayoutPresetInUse": MessageLookupByLibrary.simpleMessage("In use"),
+    "uiLayoutPresetList": MessageLookupByLibrary.simpleMessage("Presets"),
+    "uiLayoutPresetName": MessageLookupByLibrary.simpleMessage("Preset name"),
+    "uiLayoutPresetNameHint": MessageLookupByLibrary.simpleMessage(
+      "e.g. Minimal",
+    ),
+    "uiLayoutPresetUndeletable": MessageLookupByLibrary.simpleMessage(
+      "Undeletable",
+    ),
+    "uiLayoutReadFailed": m69,
+    "uiLayoutRestoreDefault": MessageLookupByLibrary.simpleMessage(
+      "Restore default",
+    ),
+    "uiLayoutRestoreDefaultDesc": MessageLookupByLibrary.simpleMessage(
+      "Apply the default style",
+    ),
+    "uiLayoutSaveAndApply": MessageLookupByLibrary.simpleMessage(
+      "Save and apply",
+    ),
+    "uiLayoutSkipped": m70,
+    "uiLayoutUrlEmpty": MessageLookupByLibrary.simpleMessage(
+      "URL returned empty content",
+    ),
     "undo": MessageLookupByLibrary.simpleMessage("undo"),
     "unifiedDelay": MessageLookupByLibrary.simpleMessage("Unified delay"),
     "unifiedDelayDesc": MessageLookupByLibrary.simpleMessage(
@@ -1241,11 +1574,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Obtain profile through URL",
     ),
-    "urlTip": m45,
+    "urlTip": m71,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
     "value": MessageLookupByLibrary.simpleMessage("Value"),
+    "versionAndInfo": MessageLookupByLibrary.simpleMessage("Version & info"),
+    "versionAndInfoDesc": MessageLookupByLibrary.simpleMessage(
+      "Version, update check and open-source info",
+    ),
     "vibrantScheme": MessageLookupByLibrary.simpleMessage("Vibrant"),
     "view": MessageLookupByLibrary.simpleMessage("View"),
     "vpnConfigChangeDetected": MessageLookupByLibrary.simpleMessage(
@@ -1261,23 +1598,64 @@ class MessageLookup extends MessageLookupByLibrary {
       "WebDAV configuration",
     ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),
-    "yearsAgo": m46,
+    "yearsAgo": m72,
     "zeroTier": MessageLookupByLibrary.simpleMessage("ZeroTier"),
     "zeroTierDisabled": MessageLookupByLibrary.simpleMessage("Disabled"),
+    "zeroTierEnableLabel": MessageLookupByLibrary.simpleMessage(
+      "Networking enabled",
+    ),
+    "zeroTierEntryDesc": MessageLookupByLibrary.simpleMessage(
+      "ZeroTier Network ID / private network settings",
+    ),
+    "zeroTierGroup": MessageLookupByLibrary.simpleMessage("ZeroTier network"),
+    "zeroTierGuideTitle": MessageLookupByLibrary.simpleMessage(
+      "First-time setup guide",
+    ),
+    "zeroTierIntro": MessageLookupByLibrary.simpleMessage(
+      "ZeroTier private network: after configuring a Network ID, traffic matching ZeroTier Managed Routes goes through ZeroTier, and the rest goes through mihomo.",
+    ),
     "zeroTierLog": MessageLookupByLibrary.simpleMessage("ZeroTier log"),
     "zeroTierLogDesc": MessageLookupByLibrary.simpleMessage(
       "Diagnostic file is always recorded (~1-2 MB/day); the switch only affects this list.",
     ),
+    "zeroTierNetworkIdHint": MessageLookupByLibrary.simpleMessage(
+      "16-character hex Network ID (empty = not configured)",
+    ),
+    "zeroTierNetworkSummary": m73,
+    "zeroTierNodeSummary": m74,
     "zeroTierNotConfigured": MessageLookupByLibrary.simpleMessage(
       "ZeroTier is not configured",
     ),
     "zeroTierOk": MessageLookupByLibrary.simpleMessage("OK"),
-    "zeroTierRoutesCount": m47,
+    "zeroTierRoutesCount": m75,
     "zeroTierRunning": MessageLookupByLibrary.simpleMessage("Running"),
     "zeroTierStarting": MessageLookupByLibrary.simpleMessage("Starting"),
     "zeroTierStartingDetail": MessageLookupByLibrary.simpleMessage(
       "Engine starting",
     ),
+    "zeroTierStatusDisabled": m76,
+    "zeroTierStatusInvalid": m77,
+    "zeroTierStatusSaveFailed": MessageLookupByLibrary.simpleMessage(
+      "Save failed (core rejected it); check the ID",
+    ),
+    "zeroTierStatusSaved": m78,
+    "zeroTierStatusUnconfigured": MessageLookupByLibrary.simpleMessage(
+      "Not configured: using mihomo only (no private network)",
+    ),
+    "zeroTierStatusWaitingVpn": m79,
+    "zeroTierStep1": MessageLookupByLibrary.simpleMessage(
+      "1. First import a Clash profile (subscription URL/file) on the Profiles page; only then does the start VPN button appear on the home page.",
+    ),
+    "zeroTierStep2": MessageLookupByLibrary.simpleMessage(
+      "2. Enter the ZeroTier Network ID here (obtained after creating a network in ZeroTier Central).",
+    ),
+    "zeroTierStep3": MessageLookupByLibrary.simpleMessage(
+      "3. Start the VPN (the system asks for permission the first time), then authorize this device in ZeroTier Central.",
+    ),
+    "zeroTierStep4": MessageLookupByLibrary.simpleMessage(
+      "4. Changes to the Network ID or enabling/disabling networking on the Network page take effect after restarting the VPN; disabling keeps the ID.",
+    ),
+    "zeroTierSteps": MessageLookupByLibrary.simpleMessage("Setup steps"),
     "zeroTierStopped": MessageLookupByLibrary.simpleMessage("Stopped"),
     "zeroTierStoppedDetail": MessageLookupByLibrary.simpleMessage(
       "Engine stopped",
@@ -1285,6 +1663,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "zeroTierStopping": MessageLookupByLibrary.simpleMessage("Stopping"),
     "zeroTierStoppingDetail": MessageLookupByLibrary.simpleMessage(
       "Engine stopping",
+    ),
+    "zeroTierUnconfigured": MessageLookupByLibrary.simpleMessage(
+      "Not configured",
+    ),
+    "zeroTierViewLogs": MessageLookupByLibrary.simpleMessage(
+      "View ZeroTier logs",
+    ),
+    "zeroTierViewRealtime": MessageLookupByLibrary.simpleMessage(
+      "View live status",
     ),
     "zeroTierWaitingIp": MessageLookupByLibrary.simpleMessage(
       "Engine running, waiting for IP",

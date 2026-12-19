@@ -12,89 +12,104 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' hide context;
 
+class GeoOptionsSection extends ConsumerWidget {
+  const GeoOptionsSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    final vm2 = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => VM2(state.geoAutoUpdate, state.geoUpdateInterval),
+      ),
+    );
+    return Column(
+      children: generateSection(
+        title: appLocalizations.geoOptions,
+        items: [
+          ListItem.toggle(
+            title: Text(appLocalizations.geoAutoUpdate),
+            value: vm2.a,
+            onChanged: (value) {
+              ref
+                  .read(patchClashConfigProvider.notifier)
+                  .update((state) => state.copyWith(geoAutoUpdate: value));
+            },
+          ),
+          ListItem.input(
+            title: Text(appLocalizations.geoAutoUpdateInterval),
+            trailing: Text(
+              appLocalizations.hoursCount(vm2.b),
+              style: context.textTheme.bodyMedium?.toSoftBold,
+            ),
+            suffixText: appLocalizations.hours,
+            dialogTitle: appLocalizations.geoAutoUpdateInterval,
+            keyboardType: TextInputType.number,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return appLocalizations.emptyTip(
+                  appLocalizations.geoAutoUpdateInterval,
+                );
+              }
+              final interval = int.tryParse(value);
+              if (interval == null) {
+                return appLocalizations.numberTip(
+                  appLocalizations.geoAutoUpdateInterval,
+                );
+              }
+              if (interval <= 0) {
+                return appLocalizations.geoAutoUpdateIntervalTip;
+              }
+              return null;
+            },
+            value: vm2.b.toString(),
+            onChanged: (value) {
+              final intValue = int.tryParse(value ?? '') ?? 0;
+              if (intValue <= 0) {
+                return;
+              }
+              ref
+                  .read(patchClashConfigProvider.notifier)
+                  .update(
+                    (state) => state.copyWith(geoUpdateInterval: intValue),
+                  );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class GeoResourcesSection extends StatelessWidget {
+  const GeoResourcesSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return Column(
+      children: generateSection(
+        title: appLocalizations.geoResources,
+        items: [
+          for (final geoResource in GeoResource.values)
+            _GeoResourceListItem(geoResource),
+        ],
+      ),
+    );
+  }
+}
+
 class ResourcesView extends StatelessWidget {
   const ResourcesView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const geoResources = GeoResource.values;
-    final appLocalizations = context.appLocalizations;
     return CommonScaffold(
       title: context.appLocalizations.resources,
-      body: Consumer(
-        builder: (_, ref, _) {
-          final vm2 = ref.watch(
-            patchClashConfigProvider.select(
-              (state) => VM2(state.geoAutoUpdate, state.geoUpdateInterval),
-            ),
-          );
-          return generateListView([
-            ...generateSection(
-              title: appLocalizations.geoOptions,
-              items: [
-                ListItem.toggle(
-                  title: Text(appLocalizations.geoAutoUpdate),
-                  value: vm2.a,
-                  onChanged: (value) {
-                    ref
-                        .read(patchClashConfigProvider.notifier)
-                        .update(
-                          (state) => state.copyWith(geoAutoUpdate: value),
-                        );
-                  },
-                ),
-                ListItem.input(
-                  title: Text(appLocalizations.geoAutoUpdateInterval),
-                  trailing: Text(
-                    appLocalizations.hoursCount(vm2.b),
-                    style: context.textTheme.bodyMedium?.toSoftBold,
-                  ),
-                  suffixText: appLocalizations.hours,
-                  dialogTitle: appLocalizations.geoAutoUpdateInterval,
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return appLocalizations.emptyTip(
-                        appLocalizations.geoAutoUpdateInterval,
-                      );
-                    }
-                    final interval = int.tryParse(value);
-                    if (interval == null) {
-                      return appLocalizations.numberTip(
-                        appLocalizations.geoAutoUpdateInterval,
-                      );
-                    }
-                    if (interval <= 0) {
-                      return appLocalizations.geoAutoUpdateIntervalTip;
-                    }
-                    return null;
-                  },
-                  value: vm2.b.toString(),
-                  onChanged: (value) {
-                    final intValue = int.tryParse(value ?? '') ?? 0;
-                    if (intValue <= 0) {
-                      return;
-                    }
-                    ref
-                        .read(patchClashConfigProvider.notifier)
-                        .update(
-                          (state) =>
-                              state.copyWith(geoUpdateInterval: intValue),
-                        );
-                  },
-                ),
-              ],
-            ),
-            ...generateSection(
-              title: appLocalizations.geoResources,
-              items: [
-                for (final geoResource in geoResources)
-                  _GeoResourceListItem(geoResource),
-              ],
-            ),
-          ]);
-        },
-      ),
+      body: generateListView([
+        const GeoOptionsSection(),
+        const GeoResourcesSection(),
+      ]),
     );
   }
 }

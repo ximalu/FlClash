@@ -5,6 +5,7 @@ export 'constant.dart';
 export 'context.dart';
 export 'converter.dart';
 export 'datetime.dart';
+export 'feature_registry.dart';
 export 'file.dart';
 export 'fixed.dart';
 export 'function.dart';

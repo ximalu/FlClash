@@ -364,10 +364,10 @@ class AppLocalizations {
     return Intl.message('Logcat', name: 'logcat', desc: '', args: []);
   }
 
-  /// `Disabling will hide the log entry`
+  /// `Disables log capture (the log center stays accessible)`
   String get logcatDesc {
     return Intl.message(
-      'Disabling will hide the log entry',
+      'Disables log capture (the log center stays accessible)',
       name: 'logcatDesc',
       desc: '',
       args: [],
@@ -4674,26 +4674,6 @@ class AppLocalizations {
     return Intl.message('Clear logs', name: 'clearLogs', desc: '', args: []);
   }
 
-  String get deleteAllLogs {
-    return Intl.message('Delete all local logs', name: 'deleteAllLogs', desc: '', args: []);
-  }
-
-  String get deleteAllLogsConfirm {
-    return Intl.message('Deletes rolling logs, 12h segments and archives. This cannot be undone. New logs will still be written afterwards.', name: 'deleteAllLogsConfirm', desc: '', args: []);
-  }
-
-  String get archiveLogs {
-    return Intl.message('Upload day archive', name: 'archiveLogs', desc: '', args: []);
-  }
-
-  String get archiveSelectDay {
-    return Intl.message('Pick a day to archive', name: 'archiveSelectDay', desc: '', args: []);
-  }
-
-  String get archiveNoDays {
-    return Intl.message('No segments available for archiving', name: 'archiveNoDays', desc: '', args: []);
-  }
-
   /// `Static prototype - demo data, layout and state semantics only`
   String get networkPrototypeBanner {
     return Intl.message(
@@ -5454,6 +5434,1511 @@ class AppLocalizations {
     return Intl.message(
       'Upload failed',
       name: 'uploadFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete all local logs`
+  String get deleteAllLogs {
+    return Intl.message(
+      'Delete all local logs',
+      name: 'deleteAllLogs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Deletes rolling logs, 12h segments and archives. This cannot be undone. New logs will still be written afterwards.`
+  String get deleteAllLogsConfirm {
+    return Intl.message(
+      'Deletes rolling logs, 12h segments and archives. This cannot be undone. New logs will still be written afterwards.',
+      name: 'deleteAllLogsConfirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Upload day archive`
+  String get archiveLogs {
+    return Intl.message(
+      'Upload day archive',
+      name: 'archiveLogs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pick a day to archive`
+  String get archiveSelectDay {
+    return Intl.message(
+      'Pick a day to archive',
+      name: 'archiveSelectDay',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No segments available for archiving`
+  String get archiveNoDays {
+    return Intl.message(
+      'No segments available for archiving',
+      name: 'archiveNoDays',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Saved. Takes effect next time VPN connects.`
+  String get savedNextVpnStart {
+    return Intl.message(
+      'Saved. Takes effect next time VPN connects.',
+      name: 'savedNextVpnStart',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Takes effect immediately`
+  String get effectHotReload {
+    return Intl.message(
+      'Takes effect immediately',
+      name: 'effectHotReload',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Takes effect after restarting VPN`
+  String get effectRestartVpn {
+    return Intl.message(
+      'Takes effect after restarting VPN',
+      name: 'effectRestartVpn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Takes effect next VPN connection`
+  String get effectNextVpnStart {
+    return Intl.message(
+      'Takes effect next VPN connection',
+      name: 'effectNextVpnStart',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Takes effect after applying the profile or restarting VPN`
+  String get effectNextProfileApply {
+    return Intl.message(
+      'Takes effect after applying the profile or restarting VPN',
+      name: 'effectNextProfileApply',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `UI Layout`
+  String get uiLayout {
+    return Intl.message('UI Layout', name: 'uiLayout', desc: '', args: []);
+  }
+
+  /// `Import ui.json to change the layout without reinstalling`
+  String get uiLayoutEntryDesc {
+    return Intl.message(
+      'Import ui.json to change the layout without reinstalling',
+      name: 'uiLayoutEntryDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `ZeroTier Network ID / private network settings`
+  String get zeroTierEntryDesc {
+    return Intl.message(
+      'ZeroTier Network ID / private network settings',
+      name: 'zeroTierEntryDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `ZeroTier private network: after configuring a Network ID, traffic matching ZeroTier Managed Routes goes through ZeroTier, and the rest goes through mihomo.`
+  String get zeroTierIntro {
+    return Intl.message(
+      'ZeroTier private network: after configuring a Network ID, traffic matching ZeroTier Managed Routes goes through ZeroTier, and the rest goes through mihomo.',
+      name: 'zeroTierIntro',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `16-character hex Network ID (empty = not configured)`
+  String get zeroTierNetworkIdHint {
+    return Intl.message(
+      '16-character hex Network ID (empty = not configured)',
+      name: 'zeroTierNetworkIdHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Not configured: using mihomo only (no private network)`
+  String get zeroTierStatusUnconfigured {
+    return Intl.message(
+      'Not configured: using mihomo only (no private network)',
+      name: 'zeroTierStatusUnconfigured',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Configured {id}, but networking is disabled (ID kept)`
+  String zeroTierStatusDisabled(Object id) {
+    return Intl.message(
+      'Configured $id, but networking is disabled (ID kept)',
+      name: 'zeroTierStatusDisabled',
+      desc: '',
+      args: [id],
+    );
+  }
+
+  /// `Saved {id}; takes effect after restarting VPN`
+  String zeroTierStatusSaved(Object id) {
+    return Intl.message(
+      'Saved $id; takes effect after restarting VPN',
+      name: 'zeroTierStatusSaved',
+      desc: '',
+      args: [id],
+    );
+  }
+
+  /// `Invalid: Network ID must be 16 hex characters (currently {length}), not saved`
+  String zeroTierStatusInvalid(Object length) {
+    return Intl.message(
+      'Invalid: Network ID must be 16 hex characters (currently $length), not saved',
+      name: 'zeroTierStatusInvalid',
+      desc: '',
+      args: [length],
+    );
+  }
+
+  /// `Save failed (core rejected it); check the ID`
+  String get zeroTierStatusSaveFailed {
+    return Intl.message(
+      'Save failed (core rejected it); check the ID',
+      name: 'zeroTierStatusSaveFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Setup steps`
+  String get zeroTierSteps {
+    return Intl.message(
+      'Setup steps',
+      name: 'zeroTierSteps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `1. First import a Clash profile (subscription URL/file) on the Profiles page; only then does the start VPN button appear on the home page.`
+  String get zeroTierStep1 {
+    return Intl.message(
+      '1. First import a Clash profile (subscription URL/file) on the Profiles page; only then does the start VPN button appear on the home page.',
+      name: 'zeroTierStep1',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `2. Enter the ZeroTier Network ID here (obtained after creating a network in ZeroTier Central).`
+  String get zeroTierStep2 {
+    return Intl.message(
+      '2. Enter the ZeroTier Network ID here (obtained after creating a network in ZeroTier Central).',
+      name: 'zeroTierStep2',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `3. Start the VPN (the system asks for permission the first time), then authorize this device in ZeroTier Central.`
+  String get zeroTierStep3 {
+    return Intl.message(
+      '3. Start the VPN (the system asks for permission the first time), then authorize this device in ZeroTier Central.',
+      name: 'zeroTierStep3',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `4. Changes to the Network ID or enabling/disabling networking on the Network page take effect after restarting the VPN; disabling keeps the ID.`
+  String get zeroTierStep4 {
+    return Intl.message(
+      '4. Changes to the Network ID or enabling/disabling networking on the Network page take effect after restarting the VPN; disabling keeps the ID.',
+      name: 'zeroTierStep4',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Log storage`
+  String get logCapacity {
+    return Intl.message('Log storage', name: 'logCapacity', desc: '', args: []);
+  }
+
+  /// `Used {used} / Limit {limit}`
+  String logCapacityUsage(Object used, Object limit) {
+    return Intl.message(
+      'Used $used / Limit $limit',
+      name: 'logCapacityUsage',
+      desc: '',
+      args: [used, limit],
+    );
+  }
+
+  /// `Covering {coverage}`
+  String logCapacityCoverage(Object coverage) {
+    return Intl.message(
+      'Covering $coverage',
+      name: 'logCapacityCoverage',
+      desc: '',
+      args: [coverage],
+    );
+  }
+
+  /// `Over limit: the oldest day archive will be deleted on next archive`
+  String get logCapacityExceeded {
+    return Intl.message(
+      'Over limit: the oldest day archive will be deleted on next archive',
+      name: 'logCapacityExceeded',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stats unavailable`
+  String get logCapacityUnavailable {
+    return Intl.message(
+      'Stats unavailable',
+      name: 'logCapacityUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Log storage limit`
+  String get logCapacityLimit {
+    return Intl.message(
+      'Log storage limit',
+      name: 'logCapacityLimit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Capacity is the only reason data gets deleted: when over the limit, the oldest day archives are removed (whole oldest days first, not by hard day count). Saved immediately, but the currently open network keeps the old limit until the next VPN connection.`
+  String get logCapacityLimitDesc {
+    return Intl.message(
+      'Capacity is the only reason data gets deleted: when over the limit, the oldest day archives are removed (whole oldest days first, not by hard day count). Saved immediately, but the currently open network keeps the old limit until the next VPN connection.',
+      name: 'logCapacityLimitDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Auto-upload logs`
+  String get logAutoUpload {
+    return Intl.message(
+      'Auto-upload logs',
+      name: 'logAutoUpload',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Off by default. When enabled and WebDAV is bound, uploads the previous day's archive daily (retries after 30 minutes on failure).`
+  String get logAutoUploadDesc {
+    return Intl.message(
+      'Off by default. When enabled and WebDAV is bound, uploads the previous day\'s archive daily (retries after 30 minutes on failure).',
+      name: 'logAutoUploadDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Verbose logs`
+  String get logVerbosity {
+    return Intl.message(
+      'Verbose logs',
+      name: 'logVerbosity',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Off by default. When enabled, records every send failure (endpoint + errno) to answer "why did it fail"; uses more space. Takes effect next VPN connection.`
+  String get logVerbosityDesc {
+    return Intl.message(
+      'Off by default. When enabled, records every send failure (endpoint + errno) to answer "why did it fail"; uses more space. Takes effect next VPN connection.',
+      name: 'logVerbosityDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Export crash log`
+  String get exportCrashLog {
+    return Intl.message(
+      'Export crash log',
+      name: 'exportCrashLog',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View/copy local crash logs for reporting issues`
+  String get exportCrashLogDesc {
+    return Intl.message(
+      'View/copy local crash logs for reporting issues',
+      name: 'exportCrashLogDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Crash log`
+  String get crashLog {
+    return Intl.message('Crash log', name: 'crashLog', desc: '', args: []);
+  }
+
+  /// `Location: {path}`
+  String crashLogLocation(Object path) {
+    return Intl.message(
+      'Location: $path',
+      name: 'crashLogLocation',
+      desc: '',
+      args: [path],
+    );
+  }
+
+  /// `Crash files: {files}`
+  String crashLogFiles(Object files) {
+    return Intl.message(
+      'Crash files: $files',
+      name: 'crashLogFiles',
+      desc: '',
+      args: [files],
+    );
+  }
+
+  /// `Log length: {length} chars`
+  String crashLogLength(Object length) {
+    return Intl.message(
+      'Log length: $length chars',
+      name: 'crashLogLength',
+      desc: '',
+      args: [length],
+    );
+  }
+
+  /// `Crash log copied to clipboard ({length} chars)`
+  String crashLogCopied(Object length) {
+    return Intl.message(
+      'Crash log copied to clipboard ($length chars)',
+      name: 'crashLogCopied',
+      desc: '',
+      args: [length],
+    );
+  }
+
+  /// `Copy all`
+  String get copyAll {
+    return Intl.message('Copy all', name: 'copyAll', desc: '', args: []);
+  }
+
+  /// `Will delete:\n· Rolling logs (zt-events.log and .1 history)\n· 12-hour segments (logs/live)\n· Day archives (logs/archive)\n· Export packages (logs/export)\n\nCannot be undone. Export cursor is reset too; new logs will still be recorded afterwards.`
+  String get logDeleteAllConfirmDetail {
+    return Intl.message(
+      'Will delete:\n· Rolling logs (zt-events.log and .1 history)\n· 12-hour segments (logs/live)\n· Day archives (logs/archive)\n· Export packages (logs/export)\n\nCannot be undone. Export cursor is reset too; new logs will still be recorded afterwards.',
+      name: 'logDeleteAllConfirmDetail',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share logs`
+  String get shareLogsTitle {
+    return Intl.message(
+      'Share logs',
+      name: 'shareLogsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share sheet did not open`
+  String get shareSheetNotStarted {
+    return Intl.message(
+      'Share sheet did not open',
+      name: 'shareSheetNotStarted',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Handed to system share: {name} ({size})`
+  String logSharedToSystem(Object name, Object size) {
+    return Intl.message(
+      'Handed to system share: $name ($size)',
+      name: 'logSharedToSystem',
+      desc: '',
+      args: [name, size],
+    );
+  }
+
+  /// `Last delivery: {file} ({size}) · {time}`
+  String lastDelivery(Object file, Object size, Object time) {
+    return Intl.message(
+      'Last delivery: $file ($size) · $time',
+      name: 'lastDelivery',
+      desc: '',
+      args: [file, size, time],
+    );
+  }
+
+  /// `Last {kind} failed ({time})`
+  String lastDeliveryFailed(Object kind, Object time) {
+    return Intl.message(
+      'Last $kind failed ($time)',
+      name: 'lastDeliveryFailed',
+      desc: '',
+      args: [kind, time],
+    );
+  }
+
+  /// `: {error}`
+  String lastDeliveryError(Object error) {
+    return Intl.message(
+      ': $error',
+      name: 'lastDeliveryError',
+      desc: '',
+      args: [error],
+    );
+  }
+
+  /// `Retry`
+  String get retry {
+    return Intl.message('Retry', name: 'retry', desc: '', args: []);
+  }
+
+  /// `Share`
+  String get share {
+    return Intl.message('Share', name: 'share', desc: '', args: []);
+  }
+
+  /// `Export`
+  String get exportText {
+    return Intl.message('Export', name: 'exportText', desc: '', args: []);
+  }
+
+  /// `Day archive upload`
+  String get dayArchiveUpload {
+    return Intl.message(
+      'Day archive upload',
+      name: 'dayArchiveUpload',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Auto upload`
+  String get autoUpload {
+    return Intl.message('Auto upload', name: 'autoUpload', desc: '', args: []);
+  }
+
+  /// `Changes take effect the next time the VPN starts`
+  String get networkChangeTakesEffectNextStart {
+    return Intl.message(
+      'Changes take effect the next time the VPN starts',
+      name: 'networkChangeTakesEffectNextStart',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Current`
+  String get uiLayoutCurrent {
+    return Intl.message('Current', name: 'uiLayoutCurrent', desc: '', args: []);
+  }
+
+  /// `Current UI: {name}`
+  String uiLayoutCurrentName(Object name) {
+    return Intl.message(
+      'Current UI: $name',
+      name: 'uiLayoutCurrentName',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Loading…`
+  String get uiLayoutLoading {
+    return Intl.message(
+      'Loading…',
+      name: 'uiLayoutLoading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Custom preset (tap any preset below to switch)`
+  String get uiLayoutCustomPreset {
+    return Intl.message(
+      'Custom preset (tap any preset below to switch)',
+      name: 'uiLayoutCustomPreset',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Built-in default layout`
+  String get uiLayoutBuiltinDefault {
+    return Intl.message(
+      'Built-in default layout',
+      name: 'uiLayoutBuiltinDefault',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Last read failed; fell back to default layout`
+  String get uiLayoutLoadFailed {
+    return Intl.message(
+      'Last read failed; fell back to default layout',
+      name: 'uiLayoutLoadFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Skipped {count} items`
+  String uiLayoutSkipped(Object count) {
+    return Intl.message(
+      'Skipped $count items',
+      name: 'uiLayoutSkipped',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Presets`
+  String get uiLayoutPresetList {
+    return Intl.message(
+      'Presets',
+      name: 'uiLayoutPresetList',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Built-in`
+  String get uiLayoutPresetBuiltin {
+    return Intl.message(
+      'Built-in',
+      name: 'uiLayoutPresetBuiltin',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Imported`
+  String get uiLayoutPresetImported {
+    return Intl.message(
+      'Imported',
+      name: 'uiLayoutPresetImported',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Undeletable`
+  String get uiLayoutPresetUndeletable {
+    return Intl.message(
+      'Undeletable',
+      name: 'uiLayoutPresetUndeletable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `In use`
+  String get uiLayoutPresetInUse {
+    return Intl.message(
+      'In use',
+      name: 'uiLayoutPresetInUse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy JSON`
+  String get uiLayoutCopyJson {
+    return Intl.message(
+      'Copy JSON',
+      name: 'uiLayoutCopyJson',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copied {name}`
+  String uiLayoutCopied(Object name) {
+    return Intl.message(
+      'Copied $name',
+      name: 'uiLayoutCopied',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Import as new preset`
+  String get uiLayoutImportNew {
+    return Intl.message(
+      'Import as new preset',
+      name: 'uiLayoutImportNew',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `From file`
+  String get uiLayoutFromFile {
+    return Intl.message(
+      'From file',
+      name: 'uiLayoutFromFile',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pick a .json file`
+  String get uiLayoutFromFileDesc {
+    return Intl.message(
+      'Pick a .json file',
+      name: 'uiLayoutFromFileDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `From URL`
+  String get uiLayoutFromUrl {
+    return Intl.message(
+      'From URL',
+      name: 'uiLayoutFromUrl',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `From clipboard`
+  String get uiLayoutFromClipboard {
+    return Intl.message(
+      'From clipboard',
+      name: 'uiLayoutFromClipboard',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Paste the JSON here`
+  String get uiLayoutFromClipboardDesc {
+    return Intl.message(
+      'Paste the JSON here',
+      name: 'uiLayoutFromClipboardDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Other`
+  String get uiLayoutOther {
+    return Intl.message('Other', name: 'uiLayoutOther', desc: '', args: []);
+  }
+
+  /// `Restore default`
+  String get uiLayoutRestoreDefault {
+    return Intl.message(
+      'Restore default',
+      name: 'uiLayoutRestoreDefault',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Apply the default style`
+  String get uiLayoutRestoreDefaultDesc {
+    return Intl.message(
+      'Apply the default style',
+      name: 'uiLayoutRestoreDefaultDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Applied {name}`
+  String uiLayoutApplied(Object name) {
+    return Intl.message(
+      'Applied $name',
+      name: 'uiLayoutApplied',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Apply failed: {error}`
+  String uiLayoutApplyFailed(Object error) {
+    return Intl.message(
+      'Apply failed: $error',
+      name: 'uiLayoutApplyFailed',
+      desc: '',
+      args: [error],
+    );
+  }
+
+  /// `Delete {name}?`
+  String uiLayoutDeleteTitle(Object name) {
+    return Intl.message(
+      'Delete $name?',
+      name: 'uiLayoutDeleteTitle',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Only the preset file is deleted; other settings are unaffected.`
+  String get uiLayoutDeleteBody {
+    return Intl.message(
+      'Only the preset file is deleted; other settings are unaffected.',
+      name: 'uiLayoutDeleteBody',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Deleted {name}`
+  String uiLayoutDeleted(Object name) {
+    return Intl.message(
+      'Deleted $name',
+      name: 'uiLayoutDeleted',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Delete failed: {error}`
+  String uiLayoutDeleteFailed(Object error) {
+    return Intl.message(
+      'Delete failed: $error',
+      name: 'uiLayoutDeleteFailed',
+      desc: '',
+      args: [error],
+    );
+  }
+
+  /// `Imported and applied {name}`
+  String uiLayoutImported(Object name) {
+    return Intl.message(
+      'Imported and applied $name',
+      name: 'uiLayoutImported',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Import failed (not applied): {error}`
+  String uiLayoutImportFailed(Object error) {
+    return Intl.message(
+      'Import failed (not applied): $error',
+      name: 'uiLayoutImportFailed',
+      desc: '',
+      args: [error],
+    );
+  }
+
+  /// `My style {month}-{day}`
+  String uiLayoutDefaultPresetName(Object month, Object day) {
+    return Intl.message(
+      'My style $month-$day',
+      name: 'uiLayoutDefaultPresetName',
+      desc: '',
+      args: [month, day],
+    );
+  }
+
+  /// `Preset name`
+  String get uiLayoutPresetName {
+    return Intl.message(
+      'Preset name',
+      name: 'uiLayoutPresetName',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `e.g. Minimal`
+  String get uiLayoutPresetNameHint {
+    return Intl.message(
+      'e.g. Minimal',
+      name: 'uiLayoutPresetNameHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save and apply`
+  String get uiLayoutSaveAndApply {
+    return Intl.message(
+      'Save and apply',
+      name: 'uiLayoutSaveAndApply',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read failed: {error}`
+  String uiLayoutReadFailed(Object error) {
+    return Intl.message(
+      'Read failed: $error',
+      name: 'uiLayoutReadFailed',
+      desc: '',
+      args: [error],
+    );
+  }
+
+  /// `Clipboard is empty`
+  String get uiLayoutClipboardEmpty {
+    return Intl.message(
+      'Clipboard is empty',
+      name: 'uiLayoutClipboardEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Import from URL`
+  String get uiLayoutImportUrlTitle {
+    return Intl.message(
+      'Import from URL',
+      name: 'uiLayoutImportUrlTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Download`
+  String get uiLayoutDownload {
+    return Intl.message(
+      'Download',
+      name: 'uiLayoutDownload',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `URL returned empty content`
+  String get uiLayoutUrlEmpty {
+    return Intl.message(
+      'URL returned empty content',
+      name: 'uiLayoutUrlEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Download failed: {error}`
+  String uiLayoutDownloadFailed(Object error) {
+    return Intl.message(
+      'Download failed: $error',
+      name: 'uiLayoutDownloadFailed',
+      desc: '',
+      args: [error],
+    );
+  }
+
+  /// `Startup & exit`
+  String get appBehaviorStartExit {
+    return Intl.message(
+      'Startup & exit',
+      name: 'appBehaviorStartExit',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Interface`
+  String get appBehaviorInterface {
+    return Intl.message(
+      'Interface',
+      name: 'appBehaviorInterface',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connections & stats`
+  String get appBehaviorConnection {
+    return Intl.message(
+      'Connections & stats',
+      name: 'appBehaviorConnection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Logs & diagnostics`
+  String get appBehaviorLogs {
+    return Intl.message(
+      'Logs & diagnostics',
+      name: 'appBehaviorLogs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Maintenance & updates`
+  String get appBehaviorMaintenance {
+    return Intl.message(
+      'Maintenance & updates',
+      name: 'appBehaviorMaintenance',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switches & policy`
+  String get dnsSectionSwitch {
+    return Intl.message(
+      'Switches & policy',
+      name: 'dnsSectionSwitch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Basic behavior`
+  String get dnsSectionBasics {
+    return Intl.message(
+      'Basic behavior',
+      name: 'dnsSectionBasics',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Mode`
+  String get dnsSectionMode {
+    return Intl.message('Mode', name: 'dnsSectionMode', desc: '', args: []);
+  }
+
+  /// `Servers`
+  String get dnsSectionServers {
+    return Intl.message(
+      'Servers',
+      name: 'dnsSectionServers',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Hosts & system DNS`
+  String get dnsSectionHosts {
+    return Intl.message(
+      'Hosts & system DNS',
+      name: 'dnsSectionHosts',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Routing & stack`
+  String get networkSectionRouteStack {
+    return Intl.message(
+      'Routing & stack',
+      name: 'networkSectionRouteStack',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Start failed: {error}`
+  String networkStartFailedWithError(Object error) {
+    return Intl.message(
+      'Start failed: $error',
+      name: 'networkStartFailedWithError',
+      desc: '',
+      args: [error],
+    );
+  }
+
+  /// `Copied`
+  String get copied {
+    return Intl.message('Copied', name: 'copied', desc: '', args: []);
+  }
+
+  /// `Network & connectivity`
+  String get toolsGroupNetwork {
+    return Intl.message(
+      'Network & connectivity',
+      name: 'toolsGroupNetwork',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Records & diagnostics`
+  String get toolsGroupDiagnostics {
+    return Intl.message(
+      'Records & diagnostics',
+      name: 'toolsGroupDiagnostics',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Appearance & layout`
+  String get toolsGroupAppearance {
+    return Intl.message(
+      'Appearance & layout',
+      name: 'toolsGroupAppearance',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Data & backup`
+  String get toolsGroupDataBackup {
+    return Intl.message(
+      'Data & backup',
+      name: 'toolsGroupDataBackup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Network configuration`
+  String get networkConfig {
+    return Intl.message(
+      'Network configuration',
+      name: 'networkConfig',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `VPN, routing, ports, connection behavior and resources`
+  String get networkConfigDesc {
+    return Intl.message(
+      'VPN, routing, ports, connection behavior and resources',
+      name: 'networkConfigDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `DNS`
+  String get dnsTitle {
+    return Intl.message('DNS', name: 'dnsTitle', desc: '', args: []);
+  }
+
+  /// `Domain resolution, servers and split rules`
+  String get dnsEntryDesc {
+    return Intl.message(
+      'Domain resolution, servers and split rules',
+      name: 'dnsEntryDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Routing & rules`
+  String get rulesAndScripts {
+    return Intl.message(
+      'Routing & rules',
+      name: 'rulesAndScripts',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Added rules and scripts`
+  String get rulesAndScriptsDesc {
+    return Intl.message(
+      'Added rules and scripts',
+      name: 'rulesAndScriptsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `ZeroTier network`
+  String get zeroTierGroup {
+    return Intl.message(
+      'ZeroTier network',
+      name: 'zeroTierGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Log center`
+  String get logsCenter {
+    return Intl.message('Log center', name: 'logsCenter', desc: '', args: []);
+  }
+
+  /// `View, export and upload logs; capture, storage and verbosity`
+  String get logsCenterDesc {
+    return Intl.message(
+      'View, export and upload logs; capture, storage and verbosity',
+      name: 'logsCenterDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Crash diagnostics`
+  String get crashDiagnostics {
+    return Intl.message(
+      'Crash diagnostics',
+      name: 'crashDiagnostics',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Crash reporting switch and crash log export`
+  String get crashDiagnosticsDesc {
+    return Intl.message(
+      'Crash reporting switch and crash log export',
+      name: 'crashDiagnosticsDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `App behavior`
+  String get appBehavior {
+    return Intl.message(
+      'App behavior',
+      name: 'appBehavior',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Startup, interface, connection stats and updates`
+  String get appBehaviorDesc {
+    return Intl.message(
+      'Startup, interface, connection stats and updates',
+      name: 'appBehaviorDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Desktop only`
+  String get appBehaviorDesktop {
+    return Intl.message(
+      'Desktop only',
+      name: 'appBehaviorDesktop',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Version & info`
+  String get versionAndInfo {
+    return Intl.message(
+      'Version & info',
+      name: 'versionAndInfo',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Version, update check and open-source info`
+  String get versionAndInfoDesc {
+    return Intl.message(
+      'Version, update check and open-source info',
+      name: 'versionAndInfoDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search features and settings`
+  String get searchToolsHint {
+    return Intl.message(
+      'Search features and settings',
+      name: 'searchToolsHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching features`
+  String get searchNoResults {
+    return Intl.message(
+      'No matching features',
+      name: 'searchNoResults',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Log settings`
+  String get logSettings {
+    return Intl.message(
+      'Log settings',
+      name: 'logSettings',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Capture`
+  String get logSectionCapture {
+    return Intl.message(
+      'Capture',
+      name: 'logSectionCapture',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Storage & upload`
+  String get logSectionCapacityUpload {
+    return Intl.message(
+      'Storage & upload',
+      name: 'logSectionCapacityUpload',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Capture & proxy`
+  String get networkSectionProxy {
+    return Intl.message(
+      'Capture & proxy',
+      name: 'networkSectionProxy',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Local ports`
+  String get networkSectionLocalPorts {
+    return Intl.message(
+      'Local ports',
+      name: 'networkSectionLocalPorts',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection behavior`
+  String get networkSectionConnection {
+    return Intl.message(
+      'Connection behavior',
+      name: 'networkSectionConnection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Identity & protocol`
+  String get networkSectionIdentity {
+    return Intl.message(
+      'Identity & protocol',
+      name: 'networkSectionIdentity',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Data & resources`
+  String get networkSectionData {
+    return Intl.message(
+      'Data & resources',
+      name: 'networkSectionData',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Control interface`
+  String get networkSectionControl {
+    return Intl.message(
+      'Control interface',
+      name: 'networkSectionControl',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unsaved`
+  String get statusUnsaved {
+    return Intl.message('Unsaved', name: 'statusUnsaved', desc: '', args: []);
+  }
+
+  /// `Saved`
+  String get statusSaved {
+    return Intl.message('Saved', name: 'statusSaved', desc: '', args: []);
+  }
+
+  /// `{count} apps selected`
+  String accessControlSelectedCount(Object count) {
+    return Intl.message(
+      '$count apps selected',
+      name: 'accessControlSelectedCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Switch to whitelist mode?`
+  String get accessControlSwitchWhitelistTitle {
+    return Intl.message(
+      'Switch to whitelist mode?',
+      name: 'accessControlSwitchWhitelistTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switch to blacklist mode?`
+  String get accessControlSwitchBlacklistTitle {
+    return Intl.message(
+      'Switch to blacklist mode?',
+      name: 'accessControlSwitchBlacklistTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Whitelist mode: only selected apps go through VPN. Blacklist mode: selected apps bypass VPN. The target mode currently has {count} selected apps and takes effect as-is after switching.`
+  String accessControlSwitchModeBody(Object count) {
+    return Intl.message(
+      'Whitelist mode: only selected apps go through VPN. Blacklist mode: selected apps bypass VPN. The target mode currently has $count selected apps and takes effect as-is after switching.',
+      name: 'accessControlSwitchModeBody',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Sort & source`
+  String get sortAndSource {
+    return Intl.message(
+      'Sort & source',
+      name: 'sortAndSource',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Invert`
+  String get selectInvert {
+    return Intl.message('Invert', name: 'selectInvert', desc: '', args: []);
+  }
+
+  /// `Clear`
+  String get clearSelection {
+    return Intl.message('Clear', name: 'clearSelection', desc: '', args: []);
+  }
+
+  /// `Discard`
+  String get discard {
+    return Intl.message('Discard', name: 'discard', desc: '', args: []);
+  }
+
+  /// `Not configured`
+  String get zeroTierUnconfigured {
+    return Intl.message(
+      'Not configured',
+      name: 'zeroTierUnconfigured',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Node {node} · IP {ip}`
+  String zeroTierNodeSummary(Object node, Object ip) {
+    return Intl.message(
+      'Node $node · IP $ip',
+      name: 'zeroTierNodeSummary',
+      desc: '',
+      args: [node, ip],
+    );
+  }
+
+  /// `Network {id} · {peers} peers`
+  String zeroTierNetworkSummary(Object id, Object peers) {
+    return Intl.message(
+      'Network $id · $peers peers',
+      name: 'zeroTierNetworkSummary',
+      desc: '',
+      args: [id, peers],
+    );
+  }
+
+  /// `Configured {id} · takes effect after VPN starts`
+  String zeroTierStatusWaitingVpn(Object id) {
+    return Intl.message(
+      'Configured $id · takes effect after VPN starts',
+      name: 'zeroTierStatusWaitingVpn',
+      desc: '',
+      args: [id],
+    );
+  }
+
+  /// `Networking enabled`
+  String get zeroTierEnableLabel {
+    return Intl.message(
+      'Networking enabled',
+      name: 'zeroTierEnableLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `First-time setup guide`
+  String get zeroTierGuideTitle {
+    return Intl.message(
+      'First-time setup guide',
+      name: 'zeroTierGuideTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View live status`
+  String get zeroTierViewRealtime {
+    return Intl.message(
+      'View live status',
+      name: 'zeroTierViewRealtime',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `View ZeroTier logs`
+  String get zeroTierViewLogs {
+    return Intl.message(
+      'View ZeroTier logs',
+      name: 'zeroTierViewLogs',
       desc: '',
       args: [],
     );

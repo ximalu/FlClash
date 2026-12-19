@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/common/dav_client.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -14,6 +15,8 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
+
+import 'tools/log_settings_page.dart';
 
 /// 日志页的两个来源。分开的理由（2026-11-27）：
 /// 以前 ZeroTier 事件与 mihomo 连接日志共用一条流、一个缓冲。实测一份 29 分钟的
@@ -116,14 +119,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       builder: (ctx) => AlertDialog(
         title: Text(appLocalizations.deleteAllLogs),
         // 评审 P1（2026-12-12）：只说“不可恢复”不够，必须列清是哪四类。
-        content: const Text(
-          '将删除：\n'
-          '· 滚动日志（zt-events.log 及 .1 历史档）\n'
-          '· 12 小时分卷（logs/live）\n'
-          '· 日归档（logs/archive）\n'
-          '· 导出包（logs/export）\n\n'
-          '不可恢复。导出游标一并清零；删除后仍会继续记录新日志。',
-        ),
+        content: Text(appLocalizations.logDeleteAllConfirmDetail),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -366,6 +362,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
   /// 成功判据是**原生真的拉起了分享面板**；对方是否收到拿不到回执，
   /// 所以记录里只写「已交给系统分享」，不写“对方已收到”。
   Future<void> _handleShare() async {
+    final appLocalizations = context.appLocalizations;
     final client = app;
     if (client == null) return;
     _ExportArtifact? artifact;
@@ -387,19 +384,21 @@ class _LogsViewState extends ConsumerState<LogsView> {
           size: size,
           at: DateTime.now(),
           ok: ok,
-          error: ok ? null : '分享面板未拉起',
+          error: ok ? null : appLocalizations.shareSheetNotStarted,
         ),
       );
       if (!ok) {
         throw StateError('share sheet not started');
       }
       return true;
-    }, title: '分享日志');
+    }, title: appLocalizations.shareLogsTitle);
     unawaited(_refreshDelivery());
     if (res != true) return;
     await _commitExportCursor(artifact);
     if (!mounted) return;
-    context.showNotifier('已交给系统分享：$name（${_fmtSize(size)}）');
+    context.showNotifier(
+      appLocalizations.logSharedToSystem(name ?? '', _fmtSize(size)),
+    );
     unawaited(coreController.resetLogs());
     _retainRecentMemoryLogs();
   }
@@ -648,6 +647,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
   /// 为何不弹框：交付失败往往是“当时没网”，用户回到页面才关心；
   /// 一次性弹框看不到历史，也没法重试。
   Widget _buildDeliveryBar(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
     final record = _lastDelivery;
     if (record == null) return const SizedBox.shrink();
     String two(int v) => v.toString().padLeft(2, '0');
@@ -656,9 +656,13 @@ class _LogsViewState extends ConsumerState<LogsView> {
         '${two(record.at.day)} ${two(record.at.hour)}:${two(record.at.minute)}';
     final canRetry = !record.ok && record.kind.contains('upload');
     final text = record.ok
-        ? '上次交付：${record.file}（${_fmtSize(record.size)}）· $time'
-        : '上次${_kindLabel(record.kind)}失败（$time）'
-              '${record.error == null ? '' : '：${record.error}'}';
+        ? appLocalizations.lastDelivery(
+            record.file,
+            _fmtSize(record.size),
+            time,
+          )
+        : '${appLocalizations.lastDeliveryFailed(_kindLabel(appLocalizations, record.kind), time)}'
+              '${record.error == null ? '' : appLocalizations.lastDeliveryError(record.error!)}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
       child: Row(
@@ -680,19 +684,23 @@ class _LogsViewState extends ConsumerState<LogsView> {
             ),
           ),
           if (canRetry)
-            TextButton(onPressed: _retryDelivery, child: const Text('重试')),
+            TextButton(
+              onPressed: _retryDelivery,
+              child: Text(appLocalizations.retry),
+            ),
         ],
       ),
     );
   }
 
-  String _kindLabel(String kind) => switch (kind) {
-    'share' => '分享',
-    'save' => '导出',
-    'archive-upload' => '日包上传',
-    'auto-upload' => '自动上传',
-    _ => '上传',
-  };
+  String _kindLabel(AppLocalizations appLocalizations, String kind) =>
+      switch (kind) {
+        'share' => appLocalizations.share,
+        'save' => appLocalizations.exportText,
+        'archive-upload' => appLocalizations.dayArchiveUpload,
+        'auto-upload' => appLocalizations.autoUpload,
+        _ => appLocalizations.upload,
+      };
 
   void _retryDelivery() {
     final record = _lastDelivery;
@@ -715,6 +723,19 @@ class _LogsViewState extends ConsumerState<LogsView> {
       onKeywordsUpdate: _onKeywordsUpdate,
       searchState: AppBarSearchState(onSearch: _onSearch),
       title: appLocalizations.logs,
+      actions: [
+        IconButton(
+          tooltip: appLocalizations.logSettings,
+          icon: const Icon(Icons.tune),
+          onPressed: () {
+            showExtend(
+              context,
+              props: const ExtendProps(blur: false, forceFull: true),
+              builder: (_) => const LogSettingsPage(),
+            );
+          },
+        ),
+      ],
       floatingActionButton: ValueListenableBuilder(
         valueListenable: _logsStateNotifier,
         builder: (_, state, _) {
@@ -750,7 +771,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
               if (app != null) ...[
                 FloatingActionButton.small(
                   heroTag: 'share_logs',
-                  tooltip: '分享',
+                  tooltip: appLocalizations.share,
                   onPressed: _handleShare,
                   child: const Icon(Icons.share_outlined),
                 ),
