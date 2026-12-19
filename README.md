@@ -57,6 +57,10 @@ flutter build apk --release --target-platform android-arm64
 - The first network switch after a cold start can take up to ~90 s to bring the ZT
   path back; later switches are usually unnoticeable.
 
+## Recent changes
+
+- **0.9.48+2026121901 (2026-12-19):** rebuilt the Tools tab around tasks in six groups; top search now indexes feature names, synonyms, paths, descriptions and setting-level entries (opens the target page and highlights the row); redesigned Access control and ZeroTier pages (status cards, explicit save, mode-switch confirmation, live summary); ported four non-UI upstream fixes (Android icon cache, app-list parsing on a worker isolate, serialized core start/stop, TUN authorization before a core restart).
+
 ## License and credits
 
 GPL-3.0, same as upstream. Built on [FlClash](https://github.com/chen08209/FlClash) by
