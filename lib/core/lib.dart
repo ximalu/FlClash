@@ -14,8 +14,10 @@ class CoreLib extends CoreHandlerInterface {
 
   Completer<bool> _connectedCompleter = Completer<bool>();
   Future<CoreLifecycleResult>? _closeOperation;
+  Future<void> _lastOperation = Future<void>.value();
   int _lifecycleRevision = 0;
   int _methodCallId = 0;
+  bool _wantsSession = false;
   bool _closed = false;
 
   CoreLib._internal();
@@ -25,32 +27,62 @@ class CoreLib extends CoreHandlerInterface {
     return _instance!;
   }
 
-  @override
-  Future<CoreLifecycleResult> start() async {
-    if (_closed) {
-      throw StateError('Core lifecycle is closed');
-    }
+  /// Runs one transition at a time, so a stop or close waits for a start in
+  /// flight to give back what it had already opened.
+  Future<CoreLifecycleResult> _enqueue(
+    Future<CoreLifecycleResult> Function(int revision) transition,
+  ) {
     final revision = ++_lifecycleRevision;
+    final result = _lastOperation.then((_) => transition(revision));
+    _lastOperation = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  @override
+  Future<CoreLifecycleResult> start() {
+    if (_closed) {
+      return Future.error(StateError('Core lifecycle is closed'));
+    }
+    _wantsSession = true;
+    return _enqueue(_start);
+  }
+
+  Future<CoreLifecycleResult> _start(int revision) async {
     if (_connectedCompleter.isCompleted) {
       return CoreLifecycleResult(
         revision: revision,
         outcome: CoreLifecycleOutcome.coalesced,
       );
     }
+    if (!_wantsSession) {
+      return _superseded(revision);
+    }
     final initializationError = await service?.init() ?? '';
     if (initializationError.isNotEmpty) {
       throw StateError(initializationError);
     }
-    _connectedCompleter.complete(true);
-    final syncError =
-        await service?.syncState(
-          globalState.container.read(sharedStateProvider),
-        ) ??
-        '';
-    if (syncError.isNotEmpty) {
-      _connectedCompleter = Completer<bool>();
+    if (!_wantsSession) {
       await service?.shutdown();
+      return _superseded(revision);
+    }
+    _connectedCompleter.complete(true);
+    final String syncError;
+    try {
+      syncError =
+          await service?.syncState(
+            globalState.container.read(sharedStateProvider),
+          ) ??
+          '';
+    } catch (_) {
+      await _disconnect();
+      rethrow;
+    }
+    if (syncError.isNotEmpty) {
+      await _disconnect();
       throw StateError(syncError);
+    }
+    if (!_wantsSession) {
+      return _superseded(revision);
     }
     // 日志设置（容量预算 + 设备时区）：连接建立后、VPN 打开日志管线之前推给 Go。
     // Go 只在**打开管线那一刻**读这两个值，所以必须在这里推，而不是等用户
@@ -69,6 +101,16 @@ class CoreLib extends CoreHandlerInterface {
     );
   }
 
+  Future<void> _disconnect() async {
+    _connectedCompleter = Completer<bool>();
+    await service?.shutdown();
+  }
+
+  CoreLifecycleResult _superseded(int revision) => CoreLifecycleResult(
+    revision: revision,
+    outcome: CoreLifecycleOutcome.superseded,
+  );
+
   /// 把持久化的日志预算与设备时区推给 Go。只读 SharedPreferences，不改其它状态。
   Future<void> _pushLogSettings() async {
     final prefs = Preferences();
@@ -85,13 +127,15 @@ class CoreLib extends CoreHandlerInterface {
   }
 
   @override
-  Future<CoreLifecycleResult> stop() => _stop();
-
-  Future<CoreLifecycleResult> _stop({bool allowClosed = false}) async {
-    if (_closed && !allowClosed) {
-      throw StateError('Core lifecycle is closed');
+  Future<CoreLifecycleResult> stop() {
+    if (_closed) {
+      return Future.error(StateError('Core lifecycle is closed'));
     }
-    final revision = ++_lifecycleRevision;
+    _wantsSession = false;
+    return _enqueue(_stop);
+  }
+
+  Future<CoreLifecycleResult> _stop(int revision) async {
     if (!_connectedCompleter.isCompleted) {
       return CoreLifecycleResult(
         revision: revision,
@@ -116,7 +160,8 @@ class CoreLib extends CoreHandlerInterface {
 
   Future<CoreLifecycleResult> _close() async {
     _closed = true;
-    return _stop(allowClosed: true);
+    _wantsSession = false;
+    return _enqueue(_stop);
   }
 
   @override

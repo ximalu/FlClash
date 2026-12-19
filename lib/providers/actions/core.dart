@@ -50,8 +50,11 @@ class CoreAction extends _$CoreAction {
   }
 
   Future<void> _runRestartWorker() async {
+    final setup = ref.read(setupActionProvider.notifier);
+    var authorizedNow = false;
     try {
       ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+      authorizedNow = await setup._authorizeTunBeforeRestart();
       await restartLifecycle();
       ref.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       await initCore();
@@ -71,6 +74,9 @@ class CoreAction extends _$CoreAction {
         appliedRevision = revision;
       }
     } catch (_) {
+      if (authorizedNow) {
+        setup._forgetTunAuthorization();
+      }
       ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
       rethrow;
     } finally {

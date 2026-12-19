@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
@@ -38,18 +40,20 @@ class App {
     final packagesString = await methodChannel.invokeMethod<String>(
       'getPackages',
     );
-    final List<dynamic> packagesRaw =
-        (await packagesString?.commonToJSON<List<dynamic>>()) ?? [];
-    return packagesRaw.map((e) => Package.fromJson(e)).toSet().toList();
+    if (packagesString == null || packagesString.isEmpty) {
+      return const [];
+    }
+    return Isolate.run(() => _parsePackages(packagesString));
   }
 
   Future<List<String>> getChinaPackageNames() async {
     final packageNamesString = await methodChannel.invokeMethod<String>(
       'getChinaPackageNames',
     );
-    final List<dynamic> packageNamesRaw =
-        await packageNamesString?.commonToJSON<List<dynamic>>() ?? [];
-    return packageNamesRaw.map((e) => e.toString()).toList();
+    if (packageNamesString == null || packageNamesString.isEmpty) {
+      return const [];
+    }
+    return Isolate.run(() => _parsePackageNames(packageNamesString));
   }
 
   Future<bool?> requestNotificationsPermission() async {
@@ -155,6 +159,16 @@ class App {
       return '';
     }
   }
+}
+
+List<Package> _parsePackages(String raw) {
+  final decoded = json.decode(raw) as List<dynamic>;
+  return {for (final item in decoded) Package.fromJson(item)}.toList();
+}
+
+List<String> _parsePackageNames(String raw) {
+  final decoded = json.decode(raw) as List<dynamic>;
+  return [for (final item in decoded) item.toString()];
 }
 
 final app = system.isAndroid ? App() : null;
